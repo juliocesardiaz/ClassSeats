@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classroom Seating Chart — Random Seat Assigner</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Seat interactive states */
+    .seat-group {
+      cursor: pointer;
+      transition: filter 140ms ease;
+    }
+    .seat-group:hover .desk-poly {
+      fill: #557599;
+      stroke: #0f172a;
+      stroke-width: 2.6;
+    }
+    .seat-group.selected .desk-poly {
+      fill: #3b82f6;
+      stroke: #1d4ed8;
+      stroke-width: 3.4;
+    }
+    .seat-group.locked .desk-poly {
+      fill: #4f6478;
+      stroke: #d97706;
+      stroke-width: 3;
+    }
+    .seat-group.shuffling .name-pill-bg {
+      animation: pulsePop 260ms ease-out;
+    }
+
+    @keyframes pulsePop {
+      0% { opacity: 0.35; }
+      50% { opacity: 1; }
+      100% { opacity: 1; }
+    }
+
+    /* Projector mode hides sidebar */
+    body.projector-mode #sidebar-panel {
+      display: none !important;
+    }
+    body.projector-mode #main-grid {
+      grid-template-columns: 1fr !important;
+    }
+    body.projector-mode #map-wrapper {
+      max-height: calc(100vh - 76px);
+    }
+
+    /* Print styles */
+    @media print {
+      header, #sidebar-panel, #toast-container, #paste-modal, #map-hint-bar {
+        display: none !important;
+      }
+      body {
+        background: white !important;
+      }
+      #main-grid {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #map-card {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      #classroom-svg {
+        max-height: 98vh !important;
+        width: auto !important;
+        margin: 0 auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="layout-grid" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+            Classroom Seating Chart
+          </h1>
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <span id="seat-count-badge" class="inline-flex items-center gap-1 font-medium text-slate-700">
+              29 / 29 seats filled
+            </span>
+            <span aria-hidden="true">•</span>
+            <span id="roster-source-label" class="truncate">Sample class loaded</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <label for="csv-input" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>Upload CSV</span>
+          <input id="csv-input" type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden" />
+        </label>
+
+        <button id="btn-randomize" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-lg shadow-sm transition">
+          <i data-lucide="shuffle" class="w-4 h-4"></i>
+          <span>Randomize</span>
+        </button>
+
+        <button id="btn-projector" type="button" title="Toggle Projector View (Full Screen)" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
+          <i data-lucide="monitor" class="w-4 h-4"></i>
+          <span class="hidden sm:inline" id="projector-btn-label">Projector View</span>
+        </button>
+
+        <button id="btn-export" type="button" title="Download current seat assignments as CSV" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Export CSV</span>
+        </button>
+
+        <button id="btn-print" type="button" title="Print seating chart" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Print</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="main-grid" class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 items-start">
+
+    <!-- Floor Plan Panel -->
+    <section id="map-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 flex flex-col items-center">
+      <div id="map-hint-bar" class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-xs text-slate-500">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>
+            Click 2 seats to swap
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            Double-click to lock seat
+          </span>
+        </div>
+        <div id="selection-status" class="font-medium text-indigo-600"></div>
+      </div>
+
+      <div id="map-wrapper" class="w-full flex justify-center items-center overflow-hidden">
+        <!-- Architectural Portrait Classroom Floor Plan SVG matching reference floor plan -->
+        <svg id="classroom-svg" viewBox="0 0 840 1120" class="w-full max-w-[740px] max-h-[84vh] h-auto select-none" role="img" aria-label="Top-down classroom floor plan and seating chart with 9 pods and 29 seats">
+          <defs>
+            <!-- Warm cream floor tile pattern -->
+            <pattern id="tile-grid" width="46" height="46" patternUnits="userSpaceOnUse">
+              <path d="M 46 0 L 0 0 0 46" fill="none" stroke="#dedcd4" stroke-width="1.1" />
+            </pattern>
+            <!-- Soft pill drop shadow -->
+            <filter id="pill-shadow" x="-15%" y="-15%" width="130%" height="145%">
+              <feDropShadow dx="0" dy="1.4" stdDeviation="1.4" flood-color="#0f172a" flood-opacity="0.24" />
+            </filter>
+          </defs>
+
+          <!-- Clean white canvas backdrop -->
+          <rect x="0" y="0" width="840" height="1120" fill="#ffffff" />
+
+          <!-- Top Title & Wall Orientation Labels -->
+          <text x="420" y="34" text-anchor="middle" font-size="22" font-weight="800" fill="#0f172a" letter-spacing="0.03em">CLASSROOM FLOOR PLAN &amp; SEATING CHART</text>
+          <text x="166" y="68" text-anchor="middle" font-size="13" font-weight="700" fill="#1e293b" letter-spacing="0.04em">WINDOW</text>
+          <text x="420" y="68" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a" letter-spacing="0.04em">FRONT (SMARTBOARD)</text>
+
+          <!-- === ARCHITECTURAL WALLS WITH 2.5D BEVEL DEPTH === -->
+          <!-- Outer wall structural rim -->
+          <rect x="34" y="78" width="772" height="978" fill="#8b959e" stroke="#1e293b" stroke-width="2.5" />
+
+          <!-- Inner beveled pale blue-gray wall surfaces (top, left, right, bottom) -->
+          <!-- Top inner wall -->
+          <polygon points="46,90 794,90 744,152 96,152" fill="#d5dfe8" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+          <!-- Left inner wall -->
+          <polygon points="46,90 96,152 96,1004 46,1044" fill="#d5dfe8" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+          <!-- Right inner wall -->
+          <polygon points="794,90 744,152 744,1004 794,1044" fill="#d5dfe8" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+          <!-- Bottom inner wall -->
+          <polygon points="46,1044 96,1004 744,1004 794,1044" fill="#cbd5e1" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+
+          <!-- Warm Cream Tiled Floor -->
+          <rect x="96" y="152" width="648" height="852" fill="#f5f4ef" stroke="#1e293b" stroke-width="2" />
+          <rect x="96" y="152" width="648" height="852" fill="url(#tile-grid)" />
+
+          <!-- === TOP WALL FIXTURES (FRONT) === -->
+          <!-- Recessed Window (Top-Left) -->
+          <g>
+            <polygon points="96,78 232,78 250,130 116,130" fill="#f8fafc" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <polygon points="104,88 164,88 176,120 118,120" fill="#dbeafe" stroke="#64748b" stroke-width="1.5" />
+            <polygon points="170,88 226,88 238,120 182,120" fill="#dbeafe" stroke="#64748b" stroke-width="1.5" />
+            <line x1="96" y1="88" x2="235" y2="88" stroke="#334155" stroke-width="1.5" />
+          </g>
+
+          <!-- SmartBoard (Top-Center) -->
+          <g>
+            <polygon points="324,98 516,98 506,138 334,138" fill="#4b5563" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round" />
+            <polygon points="332,104 508,104 500,131 340,131" fill="#374151" stroke="#1f2937" stroke-width="1.2" />
+            <rect x="336" y="138" width="168" height="5" fill="#94a3b8" stroke="#1e293b" stroke-width="1.2" />
+            <text x="420" y="176" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a" letter-spacing="0.03em">SMARTBOARD</text>
+          </g>
+
+          <!-- Structural Wall Pillar (Upper-Right) -->
+          <g>
+            <!-- Top cap -->
+            <polygon points="602,90 652,90 622,152 574,152" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <!-- Front face -->
+            <rect x="574" y="152" width="48" height="14" fill="#cbd5e1" stroke="#1e293b" stroke-width="2" />
+            <!-- Right bevel face -->
+            <polygon points="622,152 652,90 652,104 622,166" fill="#94a3b8" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+          </g>
+
+          <!-- Tall Storage Cabinets (Top-Right Corner) -->
+          <g>
+            <polygon points="736,112 778,112 778,224 736,246 710,246 710,140" fill="#2d3339" stroke="#111827" stroke-width="2.2" stroke-linejoin="round" />
+            <line x1="736" y1="112" x2="736" y2="246" stroke="#111827" stroke-width="2" />
+            <!-- Subtle door handles -->
+            <rect x="720" y="168" width="4" height="14" rx="1" fill="#64748b" />
+            <rect x="720" y="188" width="4" height="14" rx="1" fill="#64748b" />
+            <text x="702" y="196" text-anchor="end" font-size="13" font-weight="700" fill="#0f172a">STORAGE</text>
+            <text x="702" y="212" text-anchor="end" font-size="13" font-weight="700" fill="#0f172a">CABINETS</text>
+          </g>
+
+          <!-- Teacher Desk (Top-Left) -->
+          <g transform="translate(148, 198)">
+            <!-- Office chair behind desk -->
+            <rect x="44" y="-34" width="40" height="22" rx="10" fill="#374151" stroke="#111827" stroke-width="2.2" />
+            <rect x="38" y="-14" width="52" height="16" rx="6" fill="#1f2937" stroke="#111827" stroke-width="2" />
+            <!-- Desk top + front depth strip -->
+            <rect x="0" y="0" width="128" height="58" rx="3" fill="#6b4f3b" stroke="#2c1d13" stroke-width="2.2" />
+            <rect x="4" y="58" width="120" height="8" fill="#4e3727" stroke="#2c1d13" stroke-width="1.8" />
+            <text x="64" y="28" text-anchor="middle" font-size="13.5" font-weight="700" fill="#f8fafc">TEACHER</text>
+            <text x="64" y="45" text-anchor="middle" font-size="13.5" font-weight="700" fill="#f8fafc">DESK</text>
+          </g>
+
+          <!-- === LEFT WALL FIXTURES === -->
+          <!-- Two Long Whiteboards -->
+          <g>
+            <!-- Upper Whiteboard -->
+            <polygon points="52,248 96,280 96,506 52,492" fill="#f8fafc" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <rect x="96" y="280" width="7" height="226" fill="#cbd5e1" stroke="#1e293b" stroke-width="1.5" />
+            <text x="75" y="392" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" letter-spacing="0.04em" transform="rotate(-90 75 392)">WHITEBOARD</text>
+
+            <!-- Lower Whiteboard -->
+            <polygon points="52,516 96,530 96,756 52,786" fill="#f8fafc" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <rect x="96" y="530" width="7" height="226" fill="#cbd5e1" stroke="#1e293b" stroke-width="1.5" />
+            <text x="75" y="644" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" letter-spacing="0.04em" transform="rotate(-90 75 644)">WHITEBOARD</text>
+          </g>
+
+          <!-- Two Low Black Cabinets (Bottom-Left) -->
+          <g>
+            <!-- Upper low cabinet -->
+            <polygon points="72,824 122,824 122,906 72,906" fill="#2d3339" stroke="#111827" stroke-width="2.2" />
+            <line x1="108" y1="824" x2="108" y2="906" stroke="#111827" stroke-width="1.5" />
+            <rect x="113" y="856" width="4" height="12" rx="1" fill="#64748b" />
+            <!-- Lower low cabinet -->
+            <polygon points="72,910 122,910 122,994 72,994" fill="#2d3339" stroke="#111827" stroke-width="2.2" />
+            <line x1="108" y1="910" x2="108" y2="994" stroke="#111827" stroke-width="1.5" />
+            <rect x="113" y="944" width="4" height="12" rx="1" fill="#64748b" />
+
+            <text x="132" y="886" text-anchor="start" font-size="13" font-weight="700" fill="#0f172a">LOW</text>
+            <text x="132" y="902" text-anchor="start" font-size="13" font-weight="700" fill="#0f172a">CABINETS</text>
+          </g>
+
+          <!-- === RIGHT WALL FIXTURES === -->
+          <!-- Blue-Bordered Black Bulletin Board -->
+          <g>
+            <!-- Blue outer frame -->
+            <polygon points="744,412 788,382 788,734 744,704" fill="#3b82f6" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round" />
+            <!-- Black board surface -->
+            <polygon points="752,422 780,402 780,714 752,694" fill="#262b30" stroke="#111827" stroke-width="1.6" stroke-linejoin="round" />
+            <text x="766" y="558" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff" letter-spacing="0.05em" transform="rotate(90 766 558)">BULLETIN BOARD</text>
+          </g>
+
+          <!-- Side Table & Chair (Bottom-Right) -->
+          <g transform="translate(710, 862)">
+            <!-- Chair tucked on left side -->
+            <rect x="-26" y="26" width="18" height="44" rx="8" fill="#374151" stroke="#111827" stroke-width="2.2" />
+            <rect x="-12" y="22" width="16" height="52" rx="5" fill="#1f2937" stroke="#111827" stroke-width="1.8" />
+            <!-- Rectangular gray side table -->
+            <rect x="2" y="0" width="54" height="96" rx="3" fill="#90969c" stroke="#1e293b" stroke-width="2.2" />
+            <text x="-38" y="44" text-anchor="end" font-size="13" font-weight="700" fill="#0f172a">SIDE</text>
+            <text x="-38" y="60" text-anchor="end" font-size="13" font-weight="700" fill="#0f172a">TABLE</text>
+          </g>
+
+          <!-- === BOTTOM WALL FIXTURES (BACK) === -->
+          <!-- Left Doorway -->
+          <g>
+            <polygon points="146,1056 218,1056 212,1004 146,1004" fill="#e4be92" stroke="#1e293b" stroke-width="1.8" />
+            <!-- Door swing arc -->
+            <path d="M 146 958 A 66 66 0 0 1 212 1024" fill="none" stroke="#334155" stroke-width="1.8" />
+            <!-- Open door leaf -->
+            <rect x="144" y="958" width="6" height="98" fill="#b88c5a" stroke="#1e293b" stroke-width="1.6" />
+            <text x="180" y="1084" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">DOOR</text>
+          </g>
+
+          <!-- Center Bookshelves (3 sections) -->
+          <g>
+            <text x="420" y="974" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a" letter-spacing="0.03em">BOOKSHELVES</text>
+            <polygon points="274,986 566,986 574,1040 266,1040" fill="#8b6343" stroke="#2c1d13" stroke-width="2.2" stroke-linejoin="round" />
+            <!-- Shelf inner compartments -->
+            <line x1="371" y1="986" x2="369" y2="1040" stroke="#2c1d13" stroke-width="2.2" />
+            <line x1="469" y1="986" x2="471" y2="1040" stroke="#2c1d13" stroke-width="2.2" />
+            <line x1="272" y1="1008" x2="568" y2="1008" stroke="#5c3c27" stroke-width="1.8" />
+            <rect x="280" y="991" width="84" height="12" fill="#6d4c33" />
+            <rect x="378" y="991" width="84" height="12" fill="#6d4c33" />
+            <rect x="476" y="991" width="84" height="12" fill="#6d4c33" />
+          </g>
+
+          <!-- Right Doorway -->
+          <g>
+            <polygon points="622,1056 694,1056 694,1004 628,1004" fill="#e4be92" stroke="#1e293b" stroke-width="1.8" />
+            <!-- Door swing arc -->
+            <path d="M 694 958 A 66 66 0 0 0 628 1024" fill="none" stroke="#334155" stroke-width="1.8" />
+            <!-- Open door leaf -->
+            <rect x="690" y="958" width="6" height="98" fill="#b88c5a" stroke="#1e293b" stroke-width="1.6" />
+            <text x="660" y="1084" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">DOOR</text>
+          </g>
+
+          <!-- Back Orientation Label -->
+          <text x="420" y="1096" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a" letter-spacing="0.04em">BACK (DOORS &amp; BOOKSHELVES)</text>
+
+          <!-- Dynamic Pods & Seats Layer -->
+          <g id="pods-layer"></g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Right Sidebar Panel -->
+    <aside id="sidebar-panel" class="space-y-4">
+
+      <!-- CSV Dropzone & Quick Import Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-bold text-slate-900">Student Roster</h2>
+          <button id="btn-open-paste" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
+            Paste names
+          </button>
+        </div>
+
+        <div id="csv-dropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/40 rounded-xl p-4 text-center transition cursor-pointer">
+          <i data-lucide="file-spreadsheet" class="w-6 h-6 text-slate-400 mx-auto mb-1.5"></i>
+          <p class="text-xs font-semibold text-slate-700">Drop a CSV file here or click Upload CSV</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Supports <code>First Last</code>, <code>Last, First</code>, or separate columns</p>
+        </div>
+
+        <div class="mt-3 flex items-center gap-2">
+          <button id="btn-load-sample" type="button" class="flex-1 text-xs font-medium py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Sample Class (29)
+          </button>
+          <button id="btn-unlock-all" type="button" class="text-xs font-medium py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Unlock All
+          </button>
+          <button id="btn-clear-all" type="button" class="text-xs font-medium py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition">
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Overflow / Unassigned Students (only shown when > 29 students) -->
+      <div id="overflow-card" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4">
+        <div class="flex items-center gap-2 mb-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+          <h3 class="text-xs font-bold text-amber-900 uppercase tracking-wide">
+            Unassigned (<span id="overflow-count">0</span>)
+          </h3>
+        </div>
+        <p class="text-xs text-amber-800 mb-2">More than 29 students in roster. Click Randomize again to rotate who is seated.</p>
+        <div id="overflow-list" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Assigned Roster List -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col max-h-[540px]">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Seat Assignments</h3>
+          <input id="roster-search" type="search" placeholder="Find student..." class="w-36 text-xs px-2.5 py-1 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div id="roster-list" class="overflow-y-auto divide-y divide-slate-100 pr-1 flex-1 space-y-0.5 text-sm">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- Paste Names Modal -->
+  <div id="paste-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-5">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-bold text-slate-900">Paste Student Names</h2>
+        <button id="btn-close-paste" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">
+        Paste one name per line or CSV rows (e.g. <code>Maya Rodriguez</code> or <code>Rodriguez, Maya</code>). Names automatically format as <strong>First Initial.</strong>
+      </p>
+      <textarea id="paste-textarea" rows="10" placeholder="Maya Rodriguez&#10;Liam Chen&#10;Aisha Patel&#10;..." class="w-full text-sm p-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"></textarea>
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="btn-cancel-paste" type="button" class="px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">
+          Cancel
+        </button>
+        <button id="btn-apply-paste" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition">
+          Assign Seats
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CLASSROOM PODS & 29 SEATS GEOMETRY (Matches top-down floor plan exactly)
+    // =========================================================================
+    const PODS = [
+      // Front Row (SmartBoard side): A (3), K (4), Q (4 — slightly higher like photo)
+      { id: 'A',  label: 'A',  type: 3, cx: 218, cy: 386 },
+      { id: 'K',  label: 'K',  type: 4, cx: 420, cy: 382 },
+      { id: 'Q',  label: 'Q',  type: 4, cx: 622, cy: 364 },
+
+      // Middle Row: 8 (3), 5 (3 — slightly lower), 10 (3)
+      { id: '8',  label: '8',  type: 3, cx: 218, cy: 594 },
+      { id: '5',  label: '5',  type: 3, cx: 420, cy: 616 },
+      { id: '10', label: '10', type: 3, cx: 622, cy: 594 },
+
+      // Back Row (Doors & Bookshelves side): 7 (3), J (3 — slightly lower), 3 (3)
+      { id: '7',  label: '7',  type: 3, cx: 218, cy: 794 },
+      { id: 'J',  label: 'J',  type: 3, cx: 420, cy: 834 },
+      { id: '3',  label: '3',  type: 3, cx: 622, cy: 794 }
+    ];
+
+    // Flush-interlocked 3-desk rounded-clover geometry matching reference floor plan
+    const THREE_DESK_GEOM = [
+      {
+        slot: 1,
+        // Top-Left chunky rounded wedge
+        deskPath: 'M -1.5 -1.5 L -1.5 -64 Q -1.5 -80 -18 -80 Q -34 -80 -44 -64 L -74 -14 Q -80 -2 -68 8 L -54 22 Q -46 28 -34 22 L -1.5 -1.5 Z',
+        chair: { x: -57, y: -44, rot: -55 },
+        label: { x: -39, y: -37 }
+      },
+      {
+        slot: 2,
+        // Top-Right chunky rounded wedge (mirror X)
+        deskPath: 'M 1.5 -1.5 L 1.5 -64 Q 1.5 -80 18 -80 Q 34 -80 44 -64 L 74 -14 Q 80 -2 68 8 L 54 22 Q 46 28 34 22 L 1.5 -1.5 Z',
+        chair: { x: 57, y: -44, rot: 55 },
+        label: { x: 39, y: -37 }
+      },
+      {
+        slot: 3,
+        // Bottom wide horizontal rounded wedge flush against top-left & top-right
+        deskPath: 'M 0 1.5 L -54 28 Q -64 34 -56 46 L -44 62 Q -36 70 -20 70 L 20 70 Q 36 70 44 62 L 56 46 Q 64 34 54 28 L 0 1.5 Z',
+        chair: { x: 0, y: 74, rot: 180 },
+        label: { x: 0, y: 46 }
+      }
+    ];
+
+    // Flush-interlocked 4-desk rounded-diamond geometry matching K and Q pods
+    const FOUR_DESK_GEOM = [
+      {
+        slot: 1,
+        // Top-Left quadrant wedge
+        deskPath: 'M -1.5 -1.5 L -1.5 -74 Q -1.5 -88 -16 -88 Q -28 -88 -38 -76 L -74 -22 Q -82 -10 -70 -1.5 Z',
+        chair: { x: -56, y: -52, rot: -52 },
+        label: { x: -40, y: -38 }
+      },
+      {
+        slot: 2,
+        // Top-Right quadrant wedge
+        deskPath: 'M 1.5 -1.5 L 1.5 -74 Q 1.5 -88 16 -88 Q 28 -88 38 -76 L 74 -22 Q 82 -10 70 -1.5 Z',
+        chair: { x: 56, y: -52, rot: 52 },
+        label: { x: 40, y: -38 }
+      },
+      {
+        slot: 3,
+        // Bottom-Left quadrant wedge
+        deskPath: 'M -1.5 1.5 L -1.5 74 Q -1.5 88 -16 88 Q -28 88 -38 76 L -74 22 Q -82 10 -70 1.5 Z',
+        chair: { x: -56, y: 52, rot: -128 },
+        label: { x: -40, y: 38 }
+      },
+      {
+        slot: 4,
+        // Bottom-Right quadrant wedge
+        deskPath: 'M 1.5 1.5 L 1.5 74 Q 1.5 88 16 88 Q 28 88 38 76 L 74 22 Q 82 10 70 1.5 Z',
+        chair: { x: 56, y: 52, rot: 128 },
+        label: { x: 40, y: 38 }
+      }
+    ];
+
+    // Build flat list of 29 seat definitions
+    const SEATS = [];
+    PODS.forEach((pod) => {
+      const geom = pod.type === 4 ? FOUR_DESK_GEOM : THREE_DESK_GEOM;
+      geom.forEach((g) => {
+        SEATS.push({
+          id: `${pod.id}-${g.slot}`,
+          podId: pod.id,
+          podLabel: pod.label,
+          slot: g.slot,
+          cx: pod.cx,
+          cy: pod.cy,
+          deskPath: g.deskPath,
+          chair: g.chair,
+          label: g.label
+        });
+      });
+    });
+
+    // =========================================================================
+    // 2. SAMPLE CLASS & APP STATE
+    // =========================================================================
+    const SAMPLE_STUDENTS = [
+      'Maya Rodriguez', 'Liam Chen', 'Aisha Patel', 'Noah Kim', 'Sofia Morales',
+      'Ethan Brooks', 'Zoe Washington', 'Lucas Silva', 'Chloe Nguyen', 'Mateo Rivera',
+      'Hannah Goldstein', 'Jayden Mensah', 'Amara Okafor', 'Owen Gallagher', 'Elena Popov',
+      'Caleb Foster', 'Priya Sharma', 'Julian Alvarez', 'Nora Lindqvist', 'Marcus Bennett',
+      'Layla Hassan', 'Sebastian Cruz', 'Grace Park', 'Isaac Friedman', 'Ruby Hernandez',
+      'Daniela Ortiz', 'Samuel Osei', 'Tessa Kowalski', 'Leo Ramirez'
+    ];
+
+    const STORAGE_KEY = 'classroom_seating_chart_v1';
+
+    const state = {
+      roster: [],
+      assignments: {},
+      lockedSeats: new Set(),
+      selectedSeatId: null,
+      sourceLabel: 'Sample class loaded',
+      searchQuery: ''
+    };
+
+    // =========================================================================
+    // 3. NAME FORMATTING & CSV PARSING
+    // =========================================================================
+    function formatFirstLastInitial(rawName) {
+      const cleaned = rawName.replace(/\s+/g, ' ').trim();
+      if (!cleaned) return '';
+
+      if (cleaned.includes(',')) {
+        const [lastPart, firstPart] = cleaned.split(',').map(s => s.trim());
+        const firstWord = (firstPart || '').split(' ')[0] || '';
+        const lastWord = (lastPart || '').split(' ')[0] || '';
+        if (firstWord && lastWord) {
+          return `${capitalize(firstWord)} ${lastWord[0].toUpperCase()}.`;
+        }
+        return capitalize(firstWord || lastWord);
+      }
+
+      const parts = cleaned.split(' ').filter(Boolean);
+      if (parts.length === 1) {
+        return capitalize(parts[0]);
+      }
+      const firstName = capitalize(parts[0]);
+      const lastToken = parts[parts.length - 1].replace(/[^A-Za-zÀ-ÿ]/g, '');
+      if (!lastToken) return firstName;
+      return `${firstName} ${lastToken[0].toUpperCase()}.`;
+    }
+
+    function capitalize(str) {
+      if (!str) return '';
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    function parseCSVRows(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field.trim());
+            field = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(field.trim());
+            rows.push(row);
+            row = [];
+            field = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(field.trim());
+            rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field.trim());
+        rows.push(row);
+      }
+      return rows.filter(r => r.some(cell => cell.length > 0));
+    }
+
+    function extractStudentsFromCSV(text) {
+      const rows = parseCSVRows(text);
+      if (rows.length === 0) return [];
+
+      const firstRowLower = rows[0].map(c => c.toLowerCase());
+      let firstCol = -1;
+      let lastCol = -1;
+      let nameCol = -1;
+      let startRow = 0;
+
+      firstRowLower.forEach((cell, idx) => {
+        if (/^(first|first[\s_-]?name|fname|given)/.test(cell)) firstCol = idx;
+        else if (/^(last|last[\s_-]?name|lname|surname|family)/.test(cell)) lastCol = idx;
+        else if (/^(name|student|student[\s_-]?name|full[\s_-]?name)/.test(cell)) nameCol = idx;
+      });
+
+      const hasHeader = firstCol !== -1 || lastCol !== -1 || nameCol !== -1 ||
+        firstRowLower.some(c => /^(email|id|grade|period|class|section|seat)$/.test(c));
+      if (hasHeader) startRow = 1;
+
+      const names = [];
+      for (let i = startRow; i < rows.length; i++) {
+        const r = rows[i];
+        let fullName = '';
+
+        if (firstCol !== -1 && lastCol !== -1) {
+          fullName = `${r[firstCol] || ''} ${r[lastCol] || ''}`.trim();
+        } else if (nameCol !== -1) {
+          fullName = (r[nameCol] || '').trim();
+        } else if (r.length >= 2 && r[0] && r[1] && !r[1].includes('@') && !/^\d+$/.test(r[1])) {
+          fullName = `${r[0]} ${r[1]}`.trim();
+        } else {
+          fullName = (r[0] || '').trim();
+        }
+
+        if (fullName) {
+          names.push(fullName);
+        }
+      }
+
+      return names.map((fullName, idx) => ({
+        id: `stu_${Date.now()}_${idx}`,
+        fullName,
+        displayName: formatFirstLastInitial(fullName)
+      }));
+    }
+
+    // =========================================================================
+    // 4. RANDOMIZATION & SEAT MANAGEMENT
+    // =========================================================================
+    function fisherYates(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function randomizeSeats(animate = true) {
+      state.selectedSeatId = null;
+
+      const lockedStudentIds = new Set();
+      SEATS.forEach((seat) => {
+        if (state.lockedSeats.has(seat.id) && state.assignments[seat.id]) {
+          lockedStudentIds.add(state.assignments[seat.id]);
+        }
+      });
+
+      const unlockedSeats = SEATS.filter(s => !state.lockedSeats.has(s.id));
+      const unlockedStudents = fisherYates(
+        state.roster.filter(stu => !lockedStudentIds.has(stu.id))
+      );
+
+      unlockedSeats.forEach((seat) => {
+        state.assignments[seat.id] = null;
+      });
+
+      const targetSeats = fisherYates(unlockedSeats);
+      for (let i = 0; i < targetSeats.length && i < unlockedStudents.length; i++) {
+        state.assignments[targetSeats[i].id] = unlockedStudents[i].id;
+      }
+
+      saveState();
+      renderAll(animate);
+    }
+
+    function handleSeatClick(seatId) {
+      if (!state.selectedSeatId) {
+        state.selectedSeatId = seatId;
+        renderAll(false);
+        return;
+      }
+
+      if (state.selectedSeatId === seatId) {
+        state.selectedSeatId = null;
+        renderAll(false);
+        return;
+      }
+
+      const a = state.selectedSeatId;
+      const b = seatId;
+      const temp = state.assignments[a] || null;
+      state.assignments[a] = state.assignments[b] || null;
+      state.assignments[b] = temp;
+      state.selectedSeatId = null;
+
+      saveState();
+      renderAll(false);
+      showToast('Swapped seats');
+    }
+
+    function toggleLockSeat(seatId) {
+      if (state.lockedSeats.has(seatId)) {
+        state.lockedSeats.delete(seatId);
+      } else {
+        state.lockedSeats.add(seatId);
+      }
+      if (state.selectedSeatId === seatId) {
+        state.selectedSeatId = null;
+      }
+      saveState();
+      renderAll(false);
+    }
+
+    function loadNewRoster(students, sourceLabel) {
+      state.roster = students;
+      state.lockedSeats.clear();
+      state.selectedSeatId = null;
+      state.assignments = {};
+      state.sourceLabel = sourceLabel;
+      randomizeSeats(true);
+      showToast(`Loaded ${students.length} student${students.length === 1 ? '' : 's'}`);
+    }
+
+    // =========================================================================
+    // 5. PERSISTENCE (SAFE LOCALSTORAGE)
+    // =========================================================================
+    function saveState() {
+      try {
+        const payload = {
+          roster: state.roster,
+          assignments: state.assignments,
+          lockedSeats: Array.from(state.lockedSeats),
+          sourceLabel: state.sourceLabel
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.roster)) return false;
+        state.roster = parsed.roster;
+        state.assignments = parsed.assignments || {};
+        state.lockedSeats = new Set(parsed.lockedSeats || []);
+        state.sourceLabel = parsed.sourceLabel || 'Saved roster';
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // 6. SVG FLOOR PLAN & SIDEBAR RENDERING
+    // =========================================================================
+    function getStudentById(id) {
+      return state.roster.find(s => s.id === id) || null;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderFloorPlan(animate = false) {
+      const layer = document.getElementById('pods-layer');
+      const parts = [];
+
+      PODS.forEach((pod) => {
+        const podSeats = SEATS.filter(s => s.podId === pod.id);
+
+        parts.push(`<g class="pod-group" data-pod="${pod.id}" transform="translate(${pod.cx}, ${pod.cy})">`);
+
+        podSeats.forEach((seat) => {
+          const student = getStudentById(state.assignments[seat.id]);
+          const isSelected = state.selectedSeatId === seat.id;
+          const isLocked = state.lockedSeats.has(seat.id);
+
+          const classes = ['seat-group'];
+          if (isSelected) classes.push('selected');
+          if (isLocked) classes.push('locked');
+          if (animate && !isLocked && student) classes.push('shuffling');
+
+          const tooltipText = student
+            ? `${student.fullName} — Pod ${pod.label} (Seat ${seat.slot})${isLocked ? ' [Locked]' : ''}`
+            : `Empty Seat — Pod ${pod.label} (Seat ${seat.slot})`;
+
+          parts.push(`<g class="${classes.join(' ')}" data-seat-id="${seat.id}">`);
+          parts.push(`<title>${escapeHtml(tooltipText)}</title>`);
+
+          // Chunky charcoal chair silhouette matching reference floor plan
+          parts.push(`
+            <g transform="translate(${seat.chair.x}, ${seat.chair.y}) rotate(${seat.chair.rot})">
+              <rect x="-17" y="-10" width="34" height="16" rx="7" fill="#3f4347" stroke="#111827" stroke-width="2" />
+              <path d="M -21 -8 Q 0 -18 21 -8 L 19 -1 Q 0 -10 -19 -1 Z" fill="#1f2326" stroke="#111827" stroke-width="1.6" />
+            </g>
+          `);
+
+          // Slate-blue rounded wedge desk matching reference floor plan
+          parts.push(`
+            <path class="desk-poly" d="${seat.deskPath}" fill="#6b88a8" stroke="#111827" stroke-width="2.2" stroke-linejoin="round" />
+          `);
+
+          // Student name badge on the desk
+          if (student) {
+            const nameText = student.displayName;
+            const fontSize = nameText.length > 11 ? 9.8 : (nameText.length > 9 ? 10.8 : 11.8);
+            const pillW = Math.min(72, Math.max(54, nameText.length * 6.5 + 12));
+            const pillH = 22;
+            const px = seat.label.x - pillW / 2;
+            const py = seat.label.y - pillH / 2;
+
+            parts.push(`
+              <g class="name-pill" filter="url(#pill-shadow)">
+                <rect class="name-pill-bg" x="${px}" y="${py}" width="${pillW}" height="${pillH}" rx="6.5"
+                  fill="${isLocked ? '#fef3c7' : '#ffffff'}"
+                  stroke="${isSelected ? '#2563eb' : (isLocked ? '#d97706' : '#cbd5e1')}"
+                  stroke-width="${isSelected || isLocked ? 2 : 1.2}" />
+                <text x="${seat.label.x}" y="${seat.label.y + 4}" text-anchor="middle"
+                  font-size="${fontSize}" font-weight="700" fill="#0f172a">${escapeHtml(nameText)}</text>
+              </g>
+            `);
+
+            if (isLocked) {
+              parts.push(`
+                <circle cx="${px + pillW - 2}" cy="${py + 2}" r="5.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.5" />
+                <text x="${px + pillW - 2}" y="${py + 4.8}" text-anchor="middle" font-size="7.5" font-weight="800" fill="#ffffff">L</text>
+              `);
+            }
+          } else {
+            parts.push(`
+              <text x="${seat.label.x}" y="${seat.label.y + 4}" text-anchor="middle"
+                font-size="10" font-weight="600" fill="#e2e8f0" opacity="0.8">Empty</text>
+            `);
+          }
+
+          parts.push(`</g>`);
+        });
+
+        // Centered Group Card Rank Badge (A, K, Q, 8, 5, 10, 7, J, 3)
+        parts.push(`
+          <g class="pod-badge" pointer-events="none">
+            <circle cx="0" cy="0" r="21" fill="#ffffff" stroke="#111827" stroke-width="2.8" />
+            <text x="0" y="7" text-anchor="middle" font-size="${pod.label.length > 1 ? 18 : 20}" font-weight="800" fill="#0f172a">${pod.label}</text>
+          </g>
+        `);
+
+        parts.push(`</g>`);
+      });
+
+      layer.innerHTML = parts.join('');
+    }
+
+    function renderSidebar() {
+      const assignedIds = new Set(Object.values(state.assignments).filter(Boolean));
+      const filledCount = assignedIds.size;
+
+      document.getElementById('seat-count-badge').textContent = `${filledCount} / ${SEATS.length} seats filled`;
+      document.getElementById('roster-source-label').textContent = state.sourceLabel;
+
+      const statusEl = document.getElementById('selection-status');
+      if (state.selectedSeatId) {
+        const seat = SEATS.find(s => s.id === state.selectedSeatId);
+        const stu = getStudentById(state.assignments[state.selectedSeatId]);
+        statusEl.textContent = `Selected: ${stu ? stu.displayName : 'Empty'} (Pod ${seat.podLabel}) — click another seat to swap`;
+      } else {
+        statusEl.textContent = '';
+      }
+
+      const overflow = state.roster.filter(s => !assignedIds.has(s.id));
+      const overflowCard = document.getElementById('overflow-card');
+      if (overflow.length > 0) {
+        overflowCard.classList.remove('hidden');
+        document.getElementById('overflow-count').textContent = overflow.length;
+        document.getElementById('overflow-list').innerHTML = overflow
+          .map(s => `<span class="px-2 py-0.5 text-xs font-medium bg-white border border-amber-300 text-amber-900 rounded-md" title="${escapeHtml(s.fullName)}">${escapeHtml(s.displayName)}</span>`)
+          .join('');
+      } else {
+        overflowCard.classList.add('hidden');
+      }
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const listEl = document.getElementById('roster-list');
+
+      const seatedEntries = SEATS
+        .map(seat => ({
+          seat,
+          student: getStudentById(state.assignments[seat.id]),
+          locked: state.lockedSeats.has(seat.id)
+        }))
+        .filter(entry => {
+          if (!entry.student) return false;
+          if (!q) return true;
+          return (
+            entry.student.fullName.toLowerCase().includes(q) ||
+            entry.student.displayName.toLowerCase().includes(q) ||
+            entry.seat.podLabel.toLowerCase() === q
+          );
+        });
+
+      if (seatedEntries.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">${
+          state.roster.length === 0
+            ? 'No students loaded. Upload a CSV or click Sample Class.'
+            : 'No matching students found.'
+        }</p>`;
+        return;
+      }
+
+      listEl.innerHTML = seatedEntries.map(({ seat, student, locked }) => `
+        <div class="py-1.5 px-1.5 flex items-center justify-between gap-2 hover:bg-slate-50 rounded-lg transition">
+          <button type="button" data-focus-seat="${seat.id}" class="flex items-center gap-2 min-w-0 text-left flex-1">
+            <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+              ${seat.podLabel}
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(student.displayName)}</div>
+              <div class="text-[11px] text-slate-400 truncate">${escapeHtml(student.fullName)}</div>
+            </div>
+          </button>
+          <button type="button" data-lock-seat="${seat.id}" title="${locked ? 'Unlock seat' : 'Lock seat'}"
+            class="p-1.5 rounded-md transition ${locked ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'}">
+            <i data-lucide="${locked ? 'lock' : 'unlock'}" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+
+      if (window.lucide) {
+        window.lucide.createIcons({ attrs: { 'stroke-width': 2 } });
+      }
+    }
+
+    function renderAll(animate = false) {
+      renderFloorPlan(animate);
+      renderSidebar();
+    }
+
+    // =========================================================================
+    // 7. EXPORT & TOASTS
+    // =========================================================================
+    function exportAssignmentsCSV() {
+      const lines = ['Pod,Seat,Display Name,Full Name,Locked'];
+      SEATS.forEach((seat) => {
+        const stu = getStudentById(state.assignments[seat.id]);
+        const locked = state.lockedSeats.has(seat.id) ? 'Yes' : 'No';
+        const disp = stu ? `"${stu.displayName.replace(/"/g, '""')}"` : '""';
+        const full = stu ? `"${stu.fullName.replace(/"/g, '""')}"` : '""';
+        lines.push(`${seat.podLabel},${seat.slot},${disp},${full},${locked}`);
+      });
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'classroom-seating-chart.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded classroom-seating-chart.csv');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'bg-slate-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-xl shadow-lg pointer-events-auto transition-opacity duration-300';
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2200);
+    }
+
+    // =========================================================================
+    // 8. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    function handleFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = String(e.target.result || '');
+        const students = extractStudentsFromCSV(text);
+        if (students.length === 0) {
+          showToast('No student names found in that file.');
+          return;
+        }
+        loadNewRoster(students, file.name);
+      };
+      reader.readAsText(file);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const podsLayer = document.getElementById('pods-layer');
+      let clickTimer = null;
+
+      podsLayer.addEventListener('click', (e) => {
+        const seatEl = e.target.closest('.seat-group');
+        if (!seatEl) return;
+        const seatId = seatEl.getAttribute('data-seat-id');
+        if (clickTimer) clearTimeout(clickTimer);
+        clickTimer = setTimeout(() => {
+          handleSeatClick(seatId);
+        }, 180);
+      });
+
+      podsLayer.addEventListener('dblclick', (e) => {
+        const seatEl = e.target.closest('.seat-group');
+        if (!seatEl) return;
+        if (clickTimer) clearTimeout(clickTimer);
+        const seatId = seatEl.getAttribute('data-seat-id');
+        toggleLockSeat(seatId);
+      });
+
+      document.getElementById('roster-list').addEventListener('click', (e) => {
+        const lockBtn = e.target.closest('[data-lock-seat]');
+        if (lockBtn) {
+          toggleLockSeat(lockBtn.getAttribute('data-lock-seat'));
+          return;
+        }
+        const focusBtn = e.target.closest('[data-focus-seat]');
+        if (focusBtn) {
+          handleSeatClick(focusBtn.getAttribute('data-focus-seat'));
+        }
+      });
+
+      document.getElementById('csv-input').addEventListener('change', (e) => {
+        handleFile(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-randomize').addEventListener('click', () => {
+        if (state.roster.length === 0) {
+          showToast('Upload a CSV or load the sample class first.');
+          return;
+        }
+        randomizeSeats(true);
+      });
+
+      document.getElementById('btn-projector').addEventListener('click', () => {
+        const active = document.body.classList.toggle('projector-mode');
+        document.getElementById('projector-btn-label').textContent = active ? 'Exit Projector' : 'Projector View';
+      });
+
+      document.getElementById('btn-export').addEventListener('click', exportAssignmentsCSV);
+      document.getElementById('btn-print').addEventListener('click', () => window.print());
+
+      const dropzone = document.getElementById('csv-dropzone');
+      dropzone.addEventListener('click', () => document.getElementById('csv-input').click());
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('border-indigo-500', 'bg-indigo-50');
+      });
+      dropzone.addEventListener('dragleave', () => {
+        dropzone.classList.remove('border-indigo-500', 'bg-indigo-50');
+      });
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-indigo-500', 'bg-indigo-50');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      document.getElementById('btn-load-sample').addEventListener('click', () => {
+        const students = SAMPLE_STUDENTS.map((fullName, idx) => ({
+          id: `sample_${idx}`,
+          fullName,
+          displayName: formatFirstLastInitial(fullName)
+        }));
+        loadNewRoster(students, 'Sample class loaded');
+      });
+
+      document.getElementById('btn-unlock-all').addEventListener('click', () => {
+        state.lockedSeats.clear();
+        saveState();
+        renderAll(false);
+        showToast('All seats unlocked');
+      });
+
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        state.roster = [];
+        state.assignments = {};
+        state.lockedSeats.clear();
+        state.selectedSeatId = null;
+        state.sourceLabel = 'No roster loaded';
+        saveState();
+        renderAll(false);
+        showToast('Cleared seating chart');
+      });
+
+      document.getElementById('roster-search').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderSidebar();
+      });
+
+      const pasteModal = document.getElementById('paste-modal');
+      const pasteTextarea = document.getElementById('paste-textarea');
+
+      document.getElementById('btn-open-paste').addEventListener('click', () => {
+        pasteTextarea.value = state.roster.map(s => s.fullName).join('\n');
+        pasteModal.classList.remove('hidden');
+        pasteTextarea.focus();
+      });
+
+      const closePaste = () => pasteModal.classList.add('hidden');
+      document.getElementById('btn-close-paste').addEventListener('click', closePaste);
+      document.getElementById('btn-cancel-paste').addEventListener('click', closePaste);
+      pasteModal.addEventListener('click', (e) => {
+        if (e.target === pasteModal) closePaste();
+      });
+
+      document.getElementById('btn-apply-paste').addEventListener('click', () => {
+        const students = extractStudentsFromCSV(pasteTextarea.value);
+        if (students.length === 0) {
+          showToast('Enter at least one student name.');
+          return;
+        }
+        closePaste();
+        loadNewRoster(students, 'Pasted roster');
+      });
+
+      if (!loadSavedState()) {
+        const students = SAMPLE_STUDENTS.map((fullName, idx) => ({
+          id: `sample_${idx}`,
+          fullName,
+          displayName: formatFirstLastInitial(fullName)
+        }));
+        state.roster = students;
+        state.sourceLabel = 'Sample class loaded';
+        randomizeSeats(false);
+      } else {
+        renderAll(false);
+      }
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    });
+  </script>
+</body>
+</html>
