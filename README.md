@@ -2,6 +2,8 @@
 
 ClassSeats assigns students to 29 desks in nine groups. You can place a student near the board, lock that desk, and reshuffle the rest of the class.
 
+![ClassSeats showing 29 sample students in nine desk groups, two locked seats highlighted in amber, and the roster alongside the floor plan](docs/classseats.png)
+
 ## Open the chart
 
 [Download index.html](https://github.com/juliocesardiaz/ClassSeats/raw/refs/heads/main/index.html) and open it in a browser. The first time you open it, a sample class fills all 29 seats. Select **Randomize** to try a new arrangement.
