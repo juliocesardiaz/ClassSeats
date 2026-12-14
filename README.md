@@ -48,8 +48,17 @@ Loading a roster replaces the current chart, clears locks, and assigns seats usi
 - **Swap seats** by clicking one desk and then another. Move a student to an empty desk if the destination pod has room.
 - **Lock a desk** by double-clicking it or selecting the lock icon beside a student. **Randomize** preserves locked desks. You can still swap them manually.
 - **Find a student** by searching for a name or pod label under **Seat Assignments**.
-- **Projector View** hides the sidebar. Hovering over a desk can still reveal the student’s full name.
 - **Print** opens the browser’s print dialog. **Export CSV** downloads one row per physical desk, including spares, with the full name and lock status. Unassigned students are omitted.
+
+## Show the chart on a smartboard
+
+Select **Projector View** to fill the screen with a wide seating chart. The front row is at the top. The pod labels and desk positions match the teacher’s chart, and each row has its own color. Names resize to fit their desks.
+
+![Projector View with all 29 sample students in blue, green, and purple rows. The front of the room is at the top.](docs/projector.png)
+
+Tap two desks to swap students, or double-tap a desk to lock or unlock it. **Randomize** keeps locked students in place. The board shows first names and last initials, hides the roster and filename, and omits full-name tooltips.
+
+If the browser blocks fullscreen, the chart fits the window. Leaving browser fullscreen keeps the chart visible. Select **Exit** to return to the teacher’s view, where full names are visible again.
 
 ## Adapt the floor plan to your classroom
 

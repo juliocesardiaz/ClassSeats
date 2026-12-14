@@ -8,18 +8,42 @@ const vm = require('node:vm');
 // Exercise the embedded allocator without a browser or any build step.
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function room() {
-  const context = vm.createContext({ document: { addEventListener() {} } });
+function room(elements = {}) {
+  const context = vm.createContext({
+    document: { addEventListener() {}, getElementById: id => elements[id] }
+  });
   vm.runInContext(script, context);
   return vm.runInContext(`
     saveState = renderAll = showToast = () => {};
-    ({ state, pods: PODS, seats: SEATS, shuffle: randomizeSeats, click: handleSeatClick })
+    ({ state, pods: PODS, seats: SEATS, shuffle: randomizeSeats, click: handleSeatClick, renderBoard })
   `, context);
 }
 
 function roster(n) {
   return Array.from({length: n}, (_, i) => ({id: 'student-' + i}));
 }
+
+test('Projector shows each desk once, in room order, using only display names', () => {
+  const board = {
+    clientWidth: 1920, clientHeight: 1006,
+    setAttribute() {}, contains: () => false, querySelectorAll: () => []
+  };
+  const count = {};
+  const {state, seats, shuffle, renderBoard} = room({'board-chart': board, 'board-count': count});
+  state.podSize = '2';
+  state.roster = roster(20).map((student, i) => ({
+    ...student, displayName: 'Test' + i + ' P.', fullName: 'Test' + i + ' Private'
+  }));
+  shuffle();
+  const before = JSON.stringify(state.assignments);
+  renderBoard();
+  const ids = Array.from(board.innerHTML.matchAll(/data-seat-id="([^"]+)"/g), m => m[1]);
+  assert.deepEqual(ids, Array.from(seats, s => s.id));
+  assert.equal((board.innerHTML.match(/>Test\d+ P\.<\/text>/g) || []).length, 18);
+  assert.doesNotMatch(board.innerHTML, /Private|<title>/);
+  assert.match(count.innerHTML, /2 unassigned/);
+  assert.equal(JSON.stringify(state.assignments), before);
+});
 
 for (const [size, rowLimits] of [['all', [11, 9, 9]], ['3', [9, 9, 9]], ['2', [6, 6, 6]]]) {
   test('Seat smaller classes from the front, mode ' + size, () => {

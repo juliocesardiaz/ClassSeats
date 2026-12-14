@@ -76,16 +76,88 @@
       100% { opacity: 1; }
     }
 
-    /* Projector mode hides sidebar */
-    body.projector-mode #sidebar-panel,
-    body.projector-mode #seating-options {
-      display: none !important;
+    /* The board occupies the viewport. Keep the detailed floor plan for print. */
+    #board-chart, #board-front, #board-count, #board-exit { display: none; }
+    @media screen {
+      body.projector-mode {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+        background: #f1f5fa;
+      }
+      .projector-mode #main-grid,
+      .projector-mode #teacher-heading,
+      .projector-mode #chart-actions > :not(#btn-projector, #btn-randomize),
+      .projector-mode #btn-projector > :not(#board-exit) { display: none; }
+      .projector-mode > header {
+        background: #101e35;
+        color: white;
+        border: 0;
+        flex: none;
+      }
+      .projector-mode #chart-toolbar {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        max-width: none;
+        padding: clamp(6px, 1.15vh, 32px) 2vw;
+        gap: 1vw;
+      }
+      .projector-mode #board-count,
+      .projector-mode #board-front,
+      .projector-mode #board-exit {
+        display: flex;
+        align-items: center;
+        gap: .55em;
+      }
+      .projector-mode #board-count {
+        font-size: clamp(14px, 1.35vw, 3.2vh);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .projector-mode #board-count strong { color: #ffda85; }
+      .projector-mode #board-front {
+        font-weight: 800;
+        font-size: min(2.1vw, 4.3vh);
+        letter-spacing: .075em;
+        line-height: 1.1;
+      }
+      .projector-mode #chart-actions { justify-self: end; flex-wrap: nowrap; gap: .7vw; }
+      .projector-mode #chart-actions button {
+        min-height: 44px;
+        min-width: 44px;
+        padding: .42em .78em;
+        font-size: clamp(14px, 1.2vw, 3.2vh);
+        font-weight: 600;
+        border-radius: .55em;
+        gap: .55em;
+        touch-action: manipulation;
+      }
+      .projector-mode #btn-randomize { background: #233858; border: 1px solid #617698; }
+      .projector-mode #btn-randomize:hover { background: #354f75; }
+      .projector-mode #chart-toolbar svg { width: 1.2em; height: 1.2em; flex: none; }
+      .projector-mode #board-chart {
+        display: block;
+        flex: 1 1 0;
+        width: 100%;
+        min-height: 0;
+        user-select: none;
+        touch-action: manipulation;
+      }
+      .board-seat { cursor: pointer; outline: none; }
+      .board-seat:focus-visible .board-desk { stroke: #1e40af; stroke-width: 5; }
+      .board-seat text { pointer-events: none; }
     }
-    body.projector-mode #main-grid {
-      grid-template-columns: 1fr !important;
+    @media screen and (max-width: 850px) {
+      .projector-mode #chart-actions button > span:not(#board-exit),
+      .projector-mode #board-exit span { display: none; }
+      .projector-mode #chart-actions button { padding: 0; justify-content: center; }
+      .projector-mode #board-count { font-size: 13px; }
     }
-    body.projector-mode #map-wrapper {
-      max-height: calc(100vh - 76px);
+    @media screen and (max-width: 590px) {
+      .projector-mode #board-count { flex-direction: column; align-items: start; gap: 0; font-size: 11px; }
+      .projector-mode #board-front { font-size: 3vw; letter-spacing: .02em; }
+      .projector-mode #board-front svg { display: none; }
     }
 
     /* Print styles */
@@ -118,8 +190,8 @@
 
   <!-- Top Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-[1440px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-3 min-w-0">
+    <div id="chart-toolbar" class="max-w-[1440px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div id="teacher-heading" class="flex items-center gap-3 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
           <i data-lucide="layout-grid" class="w-5 h-5"></i>
         </div>
@@ -138,21 +210,24 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
+      <div id="board-count" aria-live="polite"></div>
+      <div id="board-front"><i data-lucide="presentation"></i>FRONT OF ROOM</div>
+      <div id="chart-actions" class="flex items-center gap-2 flex-wrap">
         <label for="csv-input" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer transition">
           <i data-lucide="upload" class="w-4 h-4"></i>
           <span>Upload CSV</span>
           <input id="csv-input" type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden" />
         </label>
 
-        <button id="btn-randomize" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-lg shadow-sm transition">
+        <button id="btn-randomize" type="button" aria-label="Randomize" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-lg shadow-sm transition">
           <i data-lucide="shuffle" class="w-4 h-4"></i>
           <span>Randomize</span>
         </button>
 
-        <button id="btn-projector" type="button" title="Toggle Projector View (Full Screen)" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
+        <button id="btn-projector" type="button" aria-label="Projector View" aria-pressed="false" title="Projector View" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
           <i data-lucide="monitor" class="w-4 h-4"></i>
           <span class="hidden sm:inline" id="projector-btn-label">Projector View</span>
+          <span id="board-exit"><i data-lucide="minimize"></i><span>Exit</span></span>
         </button>
 
         <button id="btn-export" type="button" title="Download current seat assignments as CSV" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
@@ -167,6 +242,8 @@
       </div>
     </div>
   </header>
+
+  <svg id="board-chart" role="group" aria-label="Classroom seating by pod, front at the top"></svg>
 
   <!-- Main Content -->
   <main id="main-grid" class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[1fr_340px] lg:grid-rows-[auto_1fr] gap-4 items-start">
@@ -1028,6 +1105,108 @@
       layer.innerHTML = parts.join('');
     }
 
+    // Projector View uses the same seat IDs and assignments as the printed plan.
+    // Size each row in screen pixels so the board can grow wider without stretching text.
+    function boardRows() {
+      const rows = [...new Set(PODS.map(pod => pod.row))].sort((a, b) => a - b);
+      return rows.map(row => PODS.filter(p => p.row === row).sort((a, b) => a.cx - b.cx));
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('board-chart');
+      const w = board.clientWidth;
+      const h = board.clientHeight;
+      if (!w || !h) return;
+      const rows = boardRows();
+      const colors = [
+        { ink: '#1e4996', edge: '#608dcc', desk: '#dceafe' },
+        { ink: '#09625e', edge: '#45998e', desk: '#d5f2ec' },
+        { ink: '#5e408e', edge: '#9174bb', desk: '#ece3fc' }
+      ];
+      const pitch = h / rows.length;
+      const parts = [];
+      let seated = 0;
+      board.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      rows.forEach((row, r) => {
+        const cell = w / row.length;
+        const width = cell * .91;
+        const height = pitch * .84;
+        const unit = Math.min(width / 2, height);
+        const badge = unit * .158;
+        const gap = unit * .012;
+        const radius = unit * .078;
+        row.forEach((pod, c) => {
+          const { occupied, open } = podAvailability(pod);
+          seated += occupied.length;
+          const palette = occupied.length ? colors[r % colors.length] :
+            { ink: '#54647b', edge: '#a7b6c8', desk: '#e4eaf1' };
+          parts.push(`<g transform="translate(${(c + .5) * cell} ${(r + .5) * pitch})" data-board-pod="${pod.id}">`);
+          // The upper pair faces the teaching wall. A single lower desk stays centered.
+          for (const side of [-1, 1]) {
+            const band = pod.seats.filter(s => (s.label.y < 0 ? -1 : 1) === side)
+              .sort((a, b) => a.label.x - b.label.x);
+            const deskWidth = (band.length === 1 ? width * .61 : width / band.length) - gap * 2;
+            const deskHeight = height / 2 - gap;
+            band.forEach((seat, i) => {
+              const student = getStudentById(state.assignments[seat.id]);
+              const locked = state.lockedSeats.has(seat.id);
+              const selected = state.selectedSeatId === seat.id;
+              const spare = !student && !locked && !open.includes(seat);
+              const x = (i - (band.length - 1) / 2) * (deskWidth + 2 * gap);
+              const y = side * (height / 4 + gap / 2);
+              const edge = selected ? '#1d4ed8' : locked ? '#aa5700' : palette.edge;
+              const fill = selected ? '#1d4ed8' : locked ? '#fff0bd' : student ? palette.desk : '#f9fbfe';
+              const ink = selected ? '#fff' : student ? '#101e35' : '#596b82';
+              const name = student ? student.displayName : locked ? 'Locked' : spare ? '' : 'Empty';
+              const description = `Pod ${pod.label}, seat ${seat.slot}, ${name || 'spare'}${locked && student ? ', locked' : ''}`;
+              const chairY = side * deskHeight / 2 - unit * .045;
+              const font = unit * (student ? .17 : .106);
+              const offset = side * badge * .38;
+              parts.push(`
+                <g class="board-seat" role="button" tabindex="0" aria-label="${escapeHtml(description)}"
+                   aria-pressed="${selected}" data-seat-id="${seat.id}" transform="translate(${x} ${y})"
+                   opacity="${spare && !selected ? .26 : 1}">
+                  <rect x="${-unit * .175}" y="${chairY}" width="${unit * .35}" height="${unit * .09}"
+                    rx="${unit * .032}" fill="${spare ? palette.edge : palette.ink}"/>
+                  <rect class="board-desk" x="${-deskWidth / 2}" y="${-deskHeight / 2}" width="${deskWidth}" height="${deskHeight}"
+                    rx="${radius}" fill="${fill}" stroke="${edge}" stroke-width="${unit * (selected || locked ? .019 : .009)}"
+                    ${spare && !selected ? `stroke-dasharray="${unit * .035} ${unit * .022}"` : ''}/>
+                  <text x="0" y="${offset}" dy=".35em" text-anchor="middle" font-weight="${student ? 700 : 500}"
+                    font-size="${font}" data-width="${deskWidth * .915}" fill="${ink}">${escapeHtml(name)}</text>`);
+              if (locked) {
+                const lockX = (x > 0 ? 1 : -1) * (deskWidth / 2 - unit * .095);
+                const lockY = -side * (deskHeight / 2 - unit * .09);
+                parts.push(`<g transform="translate(${lockX} ${lockY}) scale(${unit * .0046})" fill="none"
+                    stroke="${selected ? '#fff' : '#854400'}" stroke-width="2.6">
+                  <rect x="-9" y="-2" width="18" height="12" rx="3"/>
+                  <path d="M-5 -2 v-4 a5 5 0 0 1 10 0 v4"/>
+                </g>`);
+              }
+              parts.push('</g>');
+            });
+          }
+          parts.push(`<g pointer-events="none" aria-hidden="true">
+              <circle r="${badge}" stroke="#f1f5fa" stroke-width="${unit * .018}" fill="${palette.ink}"/>
+              <text text-anchor="middle" dy=".35em" font-weight="800" font-size="${badge * (pod.label.length > 1 ? .99 : 1.21)}" fill="#fff">${escapeHtml(pod.label)}</text>
+            </g></g>`);
+        });
+      });
+      const overflow = state.roster.length - seated;
+      document.getElementById('board-count').innerHTML =
+        `<span>${seated} seated</span>${overflow ? `<strong>${overflow} unassigned</strong>` : ''}`;
+      const focusedId = board.contains(document.activeElement) && document.activeElement.dataset.seatId;
+      board.innerHTML = parts.join('');
+      // Fit wide names individually. Measure in the active font, including fallback fonts.
+      const fits = [];
+      for (const label of board.querySelectorAll('text[data-width]')) {
+        const length = label.getComputedTextLength();
+        const max = Number(label.dataset.width);
+        if (length > max) fits.push([label, Number(label.getAttribute('font-size')) * max / length]);
+      }
+      for (const [label, size] of fits) label.setAttribute('font-size', size);
+      if (focusedId) board.querySelector(`[data-seat-id="${focusedId}"]`)?.focus({ preventScroll: true });
+    }
+
     function renderSidebar() {
       const assignedIds = new Set(Object.values(state.assignments).filter(Boolean));
       const filledCount = assignedIds.size;
@@ -1120,6 +1299,7 @@
       document.getElementById('options-error').textContent = '';
       renderFloorPlan(animate);
       renderSidebar();
+      if (document.body.classList.contains('projector-mode')) renderBoard();
     }
 
     // =========================================================================
@@ -1179,6 +1359,8 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       const podsLayer = document.getElementById('pods-layer');
+      const board = document.getElementById('board-chart');
+      const projector = document.getElementById('btn-projector');
       let clickTimer = null;
 
       const options = document.getElementById('seating-options');
@@ -1192,21 +1374,36 @@
       });
 
       podsLayer.addEventListener('click', (e) => {
-        const seatEl = e.target.closest('.seat-group');
-        if (!seatEl) return;
-        const seatId = seatEl.getAttribute('data-seat-id');
-        if (clickTimer) clearTimeout(clickTimer);
-        clickTimer = setTimeout(() => {
-          handleSeatClick(seatId);
-        }, 180);
+        const seat = e.target.closest('.seat-group');
+        if (!seat) return;
+        clearTimeout(clickTimer);
+        clickTimer = setTimeout(() => handleSeatClick(seat.dataset.seatId), 180);
+      });
+      podsLayer.addEventListener('dblclick', (e) => {
+        const seat = e.target.closest('.seat-group');
+        if (!seat) return;
+        clearTimeout(clickTimer);
+        toggleLockSeat(seat.dataset.seatId);
       });
 
-      podsLayer.addEventListener('dblclick', (e) => {
-        const seatEl = e.target.closest('.seat-group');
-        if (!seatEl) return;
-        if (clickTimer) clearTimeout(clickTimer);
-        const seatId = seatEl.getAttribute('data-seat-id');
-        toggleLockSeat(seatId);
+      // Native dblclick is unreliable on touchscreens. Select immediately and
+      // recognize a second tap on the same desk even after the SVG is redrawn.
+      let lastBoardTap = -Infinity;
+      board.addEventListener('click', (e) => {
+        const id = e.target.closest('[data-seat-id]')?.dataset.seatId;
+        if (!id) return;
+        if (id === state.selectedSeatId && e.timeStamp - lastBoardTap < 400) {
+          toggleLockSeat(id);
+        } else {
+          handleSeatClick(id);
+        }
+        lastBoardTap = e.timeStamp;
+      });
+      board.addEventListener('keydown', (e) => {
+        if (!e.target.dataset.seatId || !['Enter', ' '].includes(e.key)) return;
+        e.preventDefault();
+        lastBoardTap = -Infinity;
+        handleSeatClick(e.target.dataset.seatId);
       });
 
       document.getElementById('roster-list').addEventListener('click', (e) => {
@@ -1234,10 +1431,40 @@
         randomizeSeats(true);
       });
 
-      document.getElementById('btn-projector').addEventListener('click', () => {
+      // Keep the chart on screen if the browser leaves fullscreen. Only Exit
+      // restores the teacher's roster, which can contain full names.
+      let openedFullscreen = false;
+      projector.addEventListener('click', () => {
+        clearTimeout(clickTimer);
+        state.selectedSeatId = null;
         const active = document.body.classList.toggle('projector-mode');
-        document.getElementById('projector-btn-label').textContent = active ? 'Exit Projector' : 'Projector View';
+        projector.setAttribute('aria-pressed', String(active));
+        projector.title = active ? 'Exit Projector View' : 'Projector View';
+        projector.setAttribute('aria-label', projector.title);
+        if (active) {
+          renderBoard();
+          if (!document.fullscreenElement && document.fullscreenEnabled) {
+            document.documentElement.requestFullscreen().then(() => {
+              openedFullscreen = true;
+            }).catch(() => { /* The window-sized chart is already visible. */ });
+          }
+        } else {
+          board.replaceChildren();
+          if (openedFullscreen && document.fullscreenElement === document.documentElement) {
+            document.exitFullscreen().catch(() => {});
+          }
+          renderAll();
+        }
       });
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement) openedFullscreen = false;
+      });
+      const refreshBoard = () => {
+        if (document.body.classList.contains('projector-mode')) renderBoard();
+      };
+      if (window.ResizeObserver) new ResizeObserver(refreshBoard).observe(board);
+      else window.addEventListener('resize', refreshBoard);
+      document.fonts?.ready.then(refreshBoard);
 
       document.getElementById('btn-export').addEventListener('click', exportAssignmentsCSV);
       document.getElementById('btn-print').addEventListener('click', () => window.print());
