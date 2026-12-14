@@ -1,14 +1,30 @@
 # ClassSeats
 
-ClassSeats assigns students to 29 desks in nine groups. You can place a student near the board, lock that desk, and reshuffle the rest of the class.
+ClassSeats makes a randomized seating chart for your class. Smaller classes sit near the board by default. You can group students in pairs or triples, lock a few desks, and reshuffle the rest.
 
-![ClassSeats showing 29 sample students in nine desk groups, two locked seats highlighted in amber, and the roster alongside the floor plan](docs/classseats.png)
+![ClassSeats with Front first and Pairs selected. Ten sample students sit in three pairs in the front row and two in the middle. Two locked desks are highlighted in amber.](docs/classseats.png)
 
 ## Open the chart
 
 [Download index.html](https://github.com/juliocesardiaz/ClassSeats/raw/refs/heads/main/index.html) and open it in a browser. The first time you open it, a sample class fills all 29 seats. Select **Randomize** to try a new arrangement.
 
 The app runs in a single HTML file. It needs an internet connection to load Tailwind CSS, Lucide icons, and the Inter font. There’s no installation or build step.
+
+## Seat a smaller class
+
+Choose **Front first** to fill the row nearest the board, then the middle, then the back. Choose **Anywhere** to use the whole room. Each change reshuffles unlocked seats immediately. If you reopen a chart saved before these options were added, select **Randomize** to apply the new defaults.
+
+| Pod size | Students per pod | Room capacity |
+| --- | --- | --- |
+| **All desks** (default) | 3 or 4, depending on the pod | 29 |
+| **Triples** | Up to 3 | 27 |
+| **Pairs** | Up to 2 | 18 |
+
+For example, with ten students, choose **Pairs** and **Front first** to get three pairs in the front row and two in the middle. With eleven, one student sits at the remaining middle pod. Faded desks are spares.
+
+Locked desks stay in place. In **Pairs**, the app seats partners with locked students first, then fills the other pods in your chosen order. If a pod has three students locked in, unlock one before switching to pairs.
+
+If the class exceeds the selected capacity, **Unassigned** lists the students who still need a seat. Switch to a larger pod size to make room without reloading the roster.
 
 ## Use your roster
 
@@ -25,18 +41,36 @@ Aisha,Patel
 
 A single `Name` column also works. If you use last-name-first order, keep the comma inside quotes, as in `"Rodriguez, Maya"`. The desk label will read **Maya R.**
 
-Loading a roster replaces the current chart, clears locks, and assigns seats immediately. If the class has more than 29 students, check **Unassigned** to see who still needs a seat.
+Loading a roster replaces the current chart, clears locks, and assigns seats using the current fill order and pod size.
 
 ## Adjust and share the chart
 
-- **Swap seats** by clicking one desk and then another. Choose an empty desk as the second one to move a student there.
+- **Swap seats** by clicking one desk and then another. Move a student to an empty desk if the destination pod has room.
 - **Lock a desk** by double-clicking it or selecting the lock icon beside a student. **Randomize** preserves locked desks. You can still swap them manually.
 - **Find a student** by searching for a name or pod label under **Seat Assignments**.
 - **Projector View** hides the sidebar. Hovering over a desk can still reveal the student’s full name.
-- **Print** opens the browser’s print dialog. **Export CSV** downloads one row per desk, including the full name and lock status. Unassigned students are omitted.
+- **Print** opens the browser’s print dialog. **Export CSV** downloads one row per physical desk, including spares, with the full name and lock status. Unassigned students are omitted.
+
+## Adapt the floor plan to your classroom
+
+I based the layout you see here on my own classroom. It has nine pods, a smartboard at the front, and bookshelves along the back wall. To use a different room, start with a rough sketch or a description of yours.
+
+1. **Ask an image model for a floor plan.** Mark the teaching wall, count the desks in each group, and describe the aisles. Leave student names and faces out of the reference.
+2. **Check the plan.** Count the desks again and make sure the board, doors, and aisles are in the right places. The location of the board determines which seats fill first.
+3. **Give the plan to your coding agent** along with your copy of ClassSeats. Ask it to use the image as a background with clickable seats on top, or redraw the room in SVG so you can edit the furniture and walls later.
+
+Here’s a prompt you can adapt for the image model.
+
+> Draw a top-down floor plan of my classroom with the teaching wall at the top. There are three rows of three desk groups. From left to right, the front groups have 3, 4, and 4 desks. Every other group has 3 desks. Keep the aisles clear, put the teacher’s desk at the front left and the bookshelves along the back, and leave out people and names.
+
+The [ClassSeats layout skill](.agents/skills/adapt-classseats-layout/SKILL.md) walks a coding agent through both approaches. In Codex, open your copy of the repository, attach the checked image, and try this request.
+
+> Use `$adapt-classseats-layout` to redraw my attached classroom plan in SVG. Keep each seat clickable, fill from the board first, and check the capacity for all three pod sizes.
+
+To keep the original artwork, replace “redraw my attached classroom plan in SVG” with “use my attached floor plan as the background and overlay the interactive seats.”
 
 ## Saving and privacy
 
-When browser storage is available, ClassSeats saves the current roster, including full names, seat assignments, and locks in the browser. On a shared device, select **Clear** when you finish. Keep roster files and exported charts out of this public repository.
+When browser storage is available, ClassSeats saves the roster, full names, assignments, locks, fill order, and pod size in the browser. On a shared device, select **Clear** when you finish. Keep roster files and exported charts out of this public repository.
 
 To keep a copy before switching classes, print the chart or export it. Importing an exported CSV loads the names and generates a new seating arrangement.

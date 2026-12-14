@@ -1,0 +1,95 @@
+// Run with node --test tests/seating.test.cjs from the project root.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// Exercise the embedded allocator without a browser or any build step.
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+function room() {
+  const context = vm.createContext({ document: { addEventListener() {} } });
+  vm.runInContext(script, context);
+  return vm.runInContext(`
+    saveState = renderAll = showToast = () => {};
+    ({ state, pods: PODS, seats: SEATS, shuffle: randomizeSeats, click: handleSeatClick })
+  `, context);
+}
+
+function roster(n) {
+  return Array.from({length: n}, (_, i) => ({id: 'student-' + i}));
+}
+
+for (const [size, rowLimits] of [['all', [11, 9, 9]], ['3', [9, 9, 9]], ['2', [6, 6, 6]]]) {
+  test('Seat smaller classes from the front, mode ' + size, () => {
+    const {state, pods, seats, shuffle} = room();
+    assert.equal(state.fillOrder, 'front');
+    assert.equal(state.podSize, 'all');
+    state.podSize = size;
+    const limit = size === 'all' ? Infinity : Number(size);
+    for (let count = 0; count <= 32; count++) {
+      state.roster = roster(count);
+      shuffle();
+      const taken = seats.filter(s => state.assignments[s.id]);
+      assert.equal(new Set(taken.map(s => state.assignments[s.id])).size, taken.length);
+      let remaining = count;
+      for (const [i, capacity] of rowLimits.entries()) {
+        assert.equal(taken.filter(s => s.row === i + 1).length, Math.min(capacity, remaining));
+        remaining = Math.max(0, remaining - capacity);
+      }
+      const sizes = pods.map(p => p.seats.filter(s => state.assignments[s.id]).length);
+      assert.ok(sizes.every(n => n <= limit));
+      if (size !== 'all') assert.ok(sizes.filter(n => n > 0 && n < limit).length <= 1);
+    }
+  });
+}
+
+test('Anywhere keeps partners together and preserves locks on nonstandard desks', () => {
+  const {state, pods, shuffle} = room();
+  state.fillOrder = 'anywhere';
+  state.podSize = '2';
+  state.roster = roster(12);
+  state.assignments['Q-4'] = state.roster[0].id;
+  state.lockedSeats.add('Q-4');
+  state.lockedSeats.add('A-1');
+  for (let i = 0; i < 25; i++) {
+    shuffle();
+    assert.equal(state.assignments['Q-4'], state.roster[0].id);
+    assert.ok(!state.assignments['A-1']);
+    const ids = Object.values(state.assignments).filter(Boolean);
+    assert.equal(ids.length, 12);
+    assert.equal(new Set(ids).size, 12);
+    for (const pod of pods) {
+      const n = pod.seats.filter(s => state.assignments[s.id]).length;
+      assert.ok(n === 0 || n === 2);
+    }
+  }
+});
+
+test('Complete a locked back pair and use the front for the other pairs', () => {
+  const {state, seats, shuffle} = room();
+  state.podSize = '2';
+  state.roster = roster(6);
+  state.assignments['J-3'] = state.roster[0].id;
+  state.lockedSeats.add('J-3');
+  shuffle();
+  const seated = seats.filter(s => state.assignments[s.id]);
+  assert.equal(seated.filter(s => s.podId === 'J').length, 2);
+  assert.equal(seated.filter(s => s.row === 1).length, 4);
+});
+
+test('Manual swaps respect the pod limit in either click order', () => {
+  const {state, click} = room();
+  state.podSize = '2';
+  state.assignments = {'A-1': 'one', 'A-2': 'two', 'K-1': 'three'};
+  click('K-1'); click('A-3');
+  click('A-3'); click('K-1');
+  assert.equal(state.assignments['K-1'], 'three');
+  assert.ok(!state.assignments['A-3']);
+  click('A-1'); click('A-3');
+  assert.equal(state.assignments['A-3'], 'one');
+  click('A-3'); click('K-1');
+  assert.equal(state.assignments['K-1'], 'one');
+  assert.equal(state.assignments['A-3'], 'three');
+});

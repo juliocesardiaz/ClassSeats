@@ -34,6 +34,38 @@
       stroke: #d97706;
       stroke-width: 3;
     }
+    .seat-group.spare:not(.selected):not(:hover) {
+      opacity: .24;
+    }
+    .seat-group.spare .desk-poly {
+      stroke-dasharray: 5 4;
+    }
+    .seating-choice {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 7px 2px;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+    }
+    .seating-choice:hover {
+      background: #f8fafc;
+    }
+    input:checked + .seating-choice {
+      background: #eef2ff;
+      border-color: #6366f1;
+      color: #4338ca;
+    }
+    input:focus-visible + .seating-choice {
+      outline: 2px solid #4338ca;
+      outline-offset: 2px;
+    }
     .seat-group.shuffling .name-pill-bg {
       animation: pulsePop 260ms ease-out;
     }
@@ -45,7 +77,8 @@
     }
 
     /* Projector mode hides sidebar */
-    body.projector-mode #sidebar-panel {
+    body.projector-mode #sidebar-panel,
+    body.projector-mode #seating-options {
       display: none !important;
     }
     body.projector-mode #main-grid {
@@ -57,7 +90,7 @@
 
     /* Print styles */
     @media print {
-      header, #sidebar-panel, #toast-container, #paste-modal, #map-hint-bar {
+      header, #sidebar-panel, #seating-options, #toast-container, #paste-modal, #map-hint-bar {
         display: none !important;
       }
       body {
@@ -94,10 +127,11 @@
           <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
             Classroom Seating Chart
           </h1>
-          <div class="flex items-center gap-2 text-xs text-slate-500">
-            <span id="seat-count-badge" class="inline-flex items-center gap-1 font-medium text-slate-700">
+          <div class="flex items-center gap-2 text-xs text-slate-500" aria-live="polite">
+            <span id="seat-count-badge" class="shrink-0 font-medium text-slate-700">
               29 / 29 seats filled
             </span>
+            <span id="unassigned-badge" class="hidden shrink-0 font-semibold text-amber-800"></span>
             <span aria-hidden="true">•</span>
             <span id="roster-source-label" class="truncate">Sample class loaded</span>
           </div>
@@ -135,10 +169,47 @@
   </header>
 
   <!-- Main Content -->
-  <main id="main-grid" class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 items-start">
+  <main id="main-grid" class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-[1fr_340px] lg:grid-rows-[auto_1fr] gap-4 items-start">
+
+    <section id="seating-options" aria-label="Seating options" class="lg:col-start-2 lg:row-start-1 bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+        <fieldset>
+          <legend class="text-sm font-bold mb-2">Fill order</legend>
+          <div class="grid grid-cols-2 gap-2">
+            <label>
+              <input class="sr-only" type="radio" name="fillOrder" value="front" checked />
+              <span class="seating-choice"><i data-lucide="arrow-up-to-line" class="w-4 h-4"></i>Front first</span>
+            </label>
+            <label>
+              <input class="sr-only" type="radio" name="fillOrder" value="anywhere" />
+              <span class="seating-choice"><i data-lucide="shuffle" class="w-4 h-4"></i>Anywhere</span>
+            </label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="text-sm font-bold mb-2">Pod size</legend>
+          <div class="grid grid-cols-3 gap-2">
+            <label>
+              <input class="sr-only" type="radio" name="podSize" value="all" checked />
+              <span class="seating-choice flex-col !gap-0">All desks<span class="text-[11px] font-normal" data-capacity="all"></span></span>
+            </label>
+            <label>
+              <input class="sr-only" type="radio" name="podSize" value="3" />
+              <span class="seating-choice flex-col !gap-0">Triples<span class="text-[11px] font-normal" data-capacity="3"></span></span>
+            </label>
+            <label>
+              <input class="sr-only" type="radio" name="podSize" value="2" />
+              <span class="seating-choice flex-col !gap-0">Pairs<span class="text-[11px] font-normal" data-capacity="2"></span></span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+      <p class="text-xs text-slate-500 mt-3">Changes reshuffle unlocked seats.</p>
+      <p id="options-error" role="alert" class="mt-2 empty:hidden text-xs font-medium text-amber-800"></p>
+    </section>
 
     <!-- Floor Plan Panel -->
-    <section id="map-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 flex flex-col items-center">
+    <section id="map-card" class="lg:col-start-1 lg:row-start-1 lg:row-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 flex flex-col items-center">
       <div id="map-hint-bar" class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-xs text-slate-500">
         <div class="flex items-center gap-3 flex-wrap">
           <span class="inline-flex items-center gap-1.5">
@@ -367,7 +438,7 @@
         </div>
       </div>
 
-      <!-- Overflow / Unassigned Students (only shown when > 29 students) -->
+      <!-- Students beyond the current layout's capacity -->
       <div id="overflow-card" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4">
         <div class="flex items-center gap-2 mb-2">
           <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
@@ -375,7 +446,7 @@
             Unassigned (<span id="overflow-count">0</span>)
           </h3>
         </div>
-        <p class="text-xs text-amber-800 mb-2">More than 29 students in roster. Click Randomize again to rotate who is seated.</p>
+        <p id="overflow-message" class="text-xs text-amber-800 mb-2"></p>
         <div id="overflow-list" class="flex flex-wrap gap-1.5"></div>
       </div>
 
@@ -426,19 +497,19 @@
     // =========================================================================
     const PODS = [
       // Front Row (SmartBoard side): A (3), K (4), Q (4 — slightly higher like photo)
-      { id: 'A',  label: 'A',  type: 3, cx: 218, cy: 386 },
-      { id: 'K',  label: 'K',  type: 4, cx: 420, cy: 382 },
-      { id: 'Q',  label: 'Q',  type: 4, cx: 622, cy: 364 },
+      { id: 'A',  label: 'A',  row: 1, type: 3, cx: 218, cy: 386 },
+      { id: 'K',  label: 'K',  row: 1, type: 4, cx: 420, cy: 382 },
+      { id: 'Q',  label: 'Q',  row: 1, type: 4, cx: 622, cy: 364 },
 
       // Middle Row: 8 (3), 5 (3 — slightly lower), 10 (3)
-      { id: '8',  label: '8',  type: 3, cx: 218, cy: 594 },
-      { id: '5',  label: '5',  type: 3, cx: 420, cy: 616 },
-      { id: '10', label: '10', type: 3, cx: 622, cy: 594 },
+      { id: '8',  label: '8',  row: 2, type: 3, cx: 218, cy: 594 },
+      { id: '5',  label: '5',  row: 2, type: 3, cx: 420, cy: 616 },
+      { id: '10', label: '10', row: 2, type: 3, cx: 622, cy: 594 },
 
       // Back Row (Doors & Bookshelves side): 7 (3), J (3 — slightly lower), 3 (3)
-      { id: '7',  label: '7',  type: 3, cx: 218, cy: 794 },
-      { id: 'J',  label: 'J',  type: 3, cx: 420, cy: 834 },
-      { id: '3',  label: '3',  type: 3, cx: 622, cy: 794 }
+      { id: '7',  label: '7',  row: 3, type: 3, cx: 218, cy: 794 },
+      { id: 'J',  label: 'J',  row: 3, type: 3, cx: 420, cy: 834 },
+      { id: '3',  label: '3',  row: 3, type: 3, cx: 622, cy: 794 }
     ];
 
     // Flush-interlocked 3-desk rounded-clover geometry matching reference floor plan
@@ -498,24 +569,17 @@
       }
     ];
 
-    // Build flat list of 29 seat definitions
-    const SEATS = [];
     PODS.forEach((pod) => {
       const geom = pod.type === 4 ? FOUR_DESK_GEOM : THREE_DESK_GEOM;
-      geom.forEach((g) => {
-        SEATS.push({
-          id: `${pod.id}-${g.slot}`,
-          podId: pod.id,
-          podLabel: pod.label,
-          slot: g.slot,
-          cx: pod.cx,
-          cy: pod.cy,
-          deskPath: g.deskPath,
-          chair: g.chair,
-          label: g.label
-        });
-      });
+      pod.seats = geom.map(g => ({
+        ...g,
+        id: `${pod.id}-${g.slot}`,
+        row: pod.row,
+        podId: pod.id,
+        podLabel: pod.label
+      }));
     });
+    const SEATS = PODS.flatMap(pod => pod.seats);
 
     // =========================================================================
     // 2. SAMPLE CLASS & APP STATE
@@ -535,6 +599,8 @@
       roster: [],
       assignments: {},
       lockedSeats: new Set(),
+      fillOrder: 'front',
+      podSize: 'all',
       selectedSeatId: null,
       sourceLabel: 'Sample class loaded',
       searchQuery: ''
@@ -679,32 +745,85 @@
       return copy;
     }
 
-    function randomizeSeats(animate = true) {
-      state.selectedSeatId = null;
+    function podLimit(pod, size = state.podSize) {
+      return size === 'all' ? pod.seats.length : Math.min(Number(size), pod.seats.length);
+    }
 
-      const lockedStudentIds = new Set();
-      SEATS.forEach((seat) => {
-        if (state.lockedSeats.has(seat.id) && state.assignments[seat.id]) {
-          lockedStudentIds.add(state.assignments[seat.id]);
-        }
-      });
+    // Keep physical desk IDs stable. Any occupied desk counts, even a locked
+    // third or fourth desk when a teacher switches to pairs.
+    function podAvailability(pod) {
+      const occupied = pod.seats.filter(s => state.assignments[s.id]);
+      const free = pod.seats.filter(s => !state.assignments[s.id] && !state.lockedSeats.has(s.id));
+      const open = free.slice(0, Math.max(0, podLimit(pod) - occupied.length));
+      return { row: pod.row, occupied, open };
+    }
 
-      const unlockedSeats = SEATS.filter(s => !state.lockedSeats.has(s.id));
-      const unlockedStudents = fisherYates(
-        state.roster.filter(stu => !lockedStudentIds.has(stu.id))
-      );
-
-      unlockedSeats.forEach((seat) => {
-        state.assignments[seat.id] = null;
-      });
-
-      const targetSeats = fisherYates(unlockedSeats);
-      for (let i = 0; i < targetSeats.length && i < unlockedStudents.length; i++) {
-        state.assignments[targetSeats[i].id] = unlockedStudents[i].id;
+    function orderedOpenSeats() {
+      const frontFirst = state.fillOrder === 'front';
+      const groups = PODS.map(podAvailability).filter(group => group.open.length);
+      if (state.podSize === 'all') {
+        const desks = fisherYates(groups.flatMap(group => group.open));
+        // Stable sort preserves the shuffle within each row.
+        if (frontFirst) desks.sort((a, b) => a.row - b.row);
+        return desks;
       }
 
+      // Give locked students a partner before starting another pair. Use
+      // single spaces left by empty locked desks only after whole pairs.
+      function pairPriority(group) {
+        if (group.occupied.length) return 0;
+        return group.open.length === 2 ? 1 : 2;
+      }
+      const ordered = fisherYates(groups).sort((a, b) => {
+        if (state.podSize === '2') {
+          const priority = pairPriority(a) - pairPriority(b);
+          if (priority) return priority;
+        }
+        if (frontFirst && a.row !== b.row) return a.row - b.row;
+        return b.occupied.length - a.occupied.length || b.open.length - a.open.length;
+      });
+      return ordered.flatMap(group => fisherYates(group.open));
+    }
+
+    function randomizeSeats(animate = true) {
+      state.selectedSeatId = null;
+      const lockedStudentIds = new Set();
+      for (const { id } of SEATS) {
+        if (state.lockedSeats.has(id)) {
+          if (state.assignments[id]) lockedStudentIds.add(state.assignments[id]);
+        } else {
+          state.assignments[id] = null;
+        }
+      }
+
+      const students = fisherYates(state.roster.filter(s => !lockedStudentIds.has(s.id)));
+      const desks = orderedOpenSeats();
+      desks.slice(0, students.length).forEach((seat, i) => {
+        state.assignments[seat.id] = students[i].id;
+      });
       saveState();
       renderAll(animate);
+    }
+
+    function changeSeatingOption(input) {
+      if (input.name === 'podSize') {
+        const conflict = PODS.find(pod => {
+          const locked = pod.seats.filter(s => state.lockedSeats.has(s.id) && state.assignments[s.id]);
+          return locked.length > podLimit(pod, input.value);
+        });
+        if (conflict) {
+          const previous = document.querySelector(`input[name="podSize"][value="${state.podSize}"]`);
+          previous.checked = true;
+          previous.focus();
+          document.getElementById('options-error').textContent =
+            `Pod ${conflict.label} has too many locked students. Unlock seats there until at most ${input.value} students are locked, then try again.`;
+          return;
+        }
+        state.podSize = input.value;
+      } else {
+        state.fillOrder = input.value;
+      }
+      randomizeSeats();
     }
 
     function handleSeatClick(seatId) {
@@ -722,6 +841,18 @@
 
       const a = state.selectedSeatId;
       const b = seatId;
+      // An occupied-to-empty move may add a student to a different pod.
+      if (Boolean(state.assignments[a]) !== Boolean(state.assignments[b])) {
+        const emptyId = state.assignments[a] ? b : a;
+        const target = PODS.find(pod => pod.seats.some(s => s.id === emptyId));
+        const { occupied } = podAvailability(target);
+        if (occupied.length >= podLimit(target) && !occupied.some(s => s.id === a || s.id === b)) {
+          state.selectedSeatId = null;
+          renderAll(false);
+          showToast(`Pod ${target.label} is full. Swap with a student or choose another pod.`);
+          return;
+        }
+      }
       const temp = state.assignments[a] || null;
       state.assignments[a] = state.assignments[b] || null;
       state.assignments[b] = temp;
@@ -764,6 +895,8 @@
           roster: state.roster,
           assignments: state.assignments,
           lockedSeats: Array.from(state.lockedSeats),
+          fillOrder: state.fillOrder,
+          podSize: state.podSize,
           sourceLabel: state.sourceLabel
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -781,6 +914,8 @@
         state.roster = parsed.roster;
         state.assignments = parsed.assignments || {};
         state.lockedSeats = new Set(parsed.lockedSeats || []);
+        state.fillOrder = parsed.fillOrder === 'anywhere' ? 'anywhere' : 'front';
+        state.podSize = ['2', '3'].includes(parsed.podSize) ? parsed.podSize : 'all';
         state.sourceLabel = parsed.sourceLabel || 'Saved roster';
         return true;
       } catch (_) {
@@ -808,23 +943,24 @@
       const parts = [];
 
       PODS.forEach((pod) => {
-        const podSeats = SEATS.filter(s => s.podId === pod.id);
+        const { open } = podAvailability(pod);
 
         parts.push(`<g class="pod-group" data-pod="${pod.id}" transform="translate(${pod.cx}, ${pod.cy})">`);
 
-        podSeats.forEach((seat) => {
+        pod.seats.forEach((seat) => {
           const student = getStudentById(state.assignments[seat.id]);
           const isSelected = state.selectedSeatId === seat.id;
           const isLocked = state.lockedSeats.has(seat.id);
+          const isSpare = !student && !isLocked && !open.includes(seat);
 
           const classes = ['seat-group'];
           if (isSelected) classes.push('selected');
           if (isLocked) classes.push('locked');
+          if (isSpare) classes.push('spare');
           if (animate && !isLocked && student) classes.push('shuffling');
 
-          const tooltipText = student
-            ? `${student.fullName} — Pod ${pod.label} (Seat ${seat.slot})${isLocked ? ' [Locked]' : ''}`
-            : `Empty Seat — Pod ${pod.label} (Seat ${seat.slot})`;
+          const deskLabel = student ? student.fullName : isSpare ? 'Spare desk' : 'Empty seat';
+          const tooltipText = `${deskLabel} — Pod ${pod.label} (Seat ${seat.slot})${isLocked ? ' [Locked]' : ''}`;
 
           parts.push(`<g class="${classes.join(' ')}" data-seat-id="${seat.id}">`);
           parts.push(`<title>${escapeHtml(tooltipText)}</title>`);
@@ -868,10 +1004,10 @@
                 <text x="${px + pillW - 2}" y="${py + 4.8}" text-anchor="middle" font-size="7.5" font-weight="800" fill="#ffffff">L</text>
               `);
             }
-          } else {
+          } else if (!isSpare) {
             parts.push(`
               <text x="${seat.label.x}" y="${seat.label.y + 4}" text-anchor="middle"
-                font-size="10" font-weight="600" fill="#e2e8f0" opacity="0.8">Empty</text>
+                font-size="10" font-weight="600" fill="#ffffff">${isLocked ? 'Locked' : 'Empty'}</text>
             `);
           }
 
@@ -896,7 +1032,8 @@
       const assignedIds = new Set(Object.values(state.assignments).filter(Boolean));
       const filledCount = assignedIds.size;
 
-      document.getElementById('seat-count-badge').textContent = `${filledCount} / ${SEATS.length} seats filled`;
+      const capacity = filledCount + PODS.reduce((n, pod) => n + podAvailability(pod).open.length, 0);
+      document.getElementById('seat-count-badge').textContent = `${filledCount} / ${capacity} seats filled`;
       document.getElementById('roster-source-label').textContent = state.sourceLabel;
 
       const statusEl = document.getElementById('selection-status');
@@ -910,9 +1047,17 @@
 
       const overflow = state.roster.filter(s => !assignedIds.has(s.id));
       const overflowCard = document.getElementById('overflow-card');
+      const badge = document.getElementById('unassigned-badge');
+      badge.classList.toggle('hidden', !overflow.length);
+      badge.textContent = overflow.length ? `${overflow.length} unassigned` : '';
       if (overflow.length > 0) {
         overflowCard.classList.remove('hidden');
         document.getElementById('overflow-count').textContent = overflow.length;
+        const maxSeats = PODS.reduce((n, pod) => n + podLimit(pod), 0);
+        let message = `${filledCount} of ${state.roster.length} students are seated.`;
+        if (capacity < maxSeats) message += ' Unlock empty desks to free up space.';
+        if (maxSeats < SEATS.length && filledCount === capacity) message += ' Choose All desks for more seats.';
+        document.getElementById('overflow-message').textContent = message + ' Select Randomize to reshuffle.';
         document.getElementById('overflow-list').innerHTML = overflow
           .map(s => `<span class="px-2 py-0.5 text-xs font-medium bg-white border border-amber-300 text-amber-900 rounded-md" title="${escapeHtml(s.fullName)}">${escapeHtml(s.displayName)}</span>`)
           .join('');
@@ -972,6 +1117,7 @@
     }
 
     function renderAll(animate = false) {
+      document.getElementById('options-error').textContent = '';
       renderFloorPlan(animate);
       renderSidebar();
     }
@@ -1034,6 +1180,16 @@
     document.addEventListener('DOMContentLoaded', () => {
       const podsLayer = document.getElementById('pods-layer');
       let clickTimer = null;
+
+      const options = document.getElementById('seating-options');
+      options.querySelectorAll('[data-capacity]').forEach(label => {
+        const total = PODS.reduce((n, pod) => n + podLimit(pod, label.dataset.capacity), 0);
+        label.textContent = `${total} seats`;
+      });
+      options.addEventListener('change', (event) => {
+        clearTimeout(clickTimer);
+        changeSeatingOption(event.target);
+      });
 
       podsLayer.addEventListener('click', (e) => {
         const seatEl = e.target.closest('.seat-group');
@@ -1173,6 +1329,10 @@
       } else {
         renderAll(false);
       }
+
+      options.querySelectorAll('input[type="radio"]').forEach(input => {
+        input.checked = state[input.name] === input.value;
+      });
 
       if (window.lucide) {
         window.lucide.createIcons();

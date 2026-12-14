@@ -1,0 +1,4 @@
+interface:
+  display_name: "Adapt a ClassSeats Floor Plan"
+  short_description: "Fit ClassSeats to a classroom sketch or floor plan"
+  default_prompt: "Use $adapt-classseats-layout to turn my classroom floor plan into a working ClassSeats chart with clickable desks."
