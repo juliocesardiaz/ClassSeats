@@ -56,6 +56,8 @@ Loading a roster replaces the current chart, clears locks, and assigns seats usi
 
 Choose either display at the top of the chart. You can switch between them without leaving fullscreen, changing assignments, or revealing the full roster.
 
+Each pod has a playing card. Students can find their name and match the card beside it to the one on the map. The ace, king, queen, and jack have their own illustrations. The numbered cards show the matching number of spades.
+
 - [**Classic View**](https://juliocdiaz.com/ClassSeats/#classic) shows the original classroom floor plan. Students can use the doors, bookshelves, and smartboard to locate their desks. On wide screens, alphabetical lists beside the map pair each abbreviated name with its pod.
 - [**Projector View**](https://juliocdiaz.com/ClassSeats/#projector) fills the screen with large names and color-coded rows. The front row is at the top. The pod labels and desk positions match Classic View.
 
