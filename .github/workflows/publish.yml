@@ -1,0 +1,36 @@
+name: Publish ClassSeats
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - .github/workflows/publish.yml
+  workflow_dispatch:
+
+concurrency:
+  group: classseats-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish the latest main revision to the Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          # Skip a superseded run. Never overwrite a diverged Pages branch.
+          if [ "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]; then
+            exit 0
+          fi
+          gh api --method PATCH "$repo/git/refs/heads/gh-pages" -f sha="$GITHUB_SHA" -F force=false --silent
+          # A branch update made by GITHUB_TOKEN does not trigger a Pages build.
+          gh api --method POST "$repo/pages/builds"
