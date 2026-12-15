@@ -15,13 +15,36 @@ function room(elements = {}) {
   vm.runInContext(script, context);
   return vm.runInContext(`
     saveState = renderAll = showToast = () => {};
-    ({ state, pods: PODS, seats: SEATS, shuffle: randomizeSeats, click: handleSeatClick, renderBoard })
+    ({ state, pods: PODS, seats: SEATS, shuffle: randomizeSeats, click: handleSeatClick,
+       renderBoard, renderFloorPlan, renderClassicIndex })
   `, context);
 }
 
 function roster(n) {
   return Array.from({length: n}, (_, i) => ({id: 'student-' + i}));
 }
+
+test('Classic View maps abbreviated names to pods in alphabetical order and keeps seats fixed', () => {
+  const map = {}, left = {}, right = {}, count = {};
+  const {state, renderFloorPlan, renderClassicIndex} = room({
+    'pods-layer': map, 'index-left': left, 'index-right': right, 'board-count': count
+  });
+  state.roster = [
+    {id: 'z', displayName: 'Zoe P.', fullName: 'Zoe Private'},
+    {id: 'a', displayName: 'Ana P.', fullName: 'Ana Private'}
+  ];
+  state.assignments = {'A-1': 'z', '10-2': 'a'};
+  state.lockedSeats.add('10-2');
+  state.view = 'classic';
+  renderFloorPlan();
+  renderClassicIndex();
+  assert.match(left.innerHTML, /<b>10<\/b><span>Ana P\./);
+  assert.match(right.innerHTML, /<b>A<\/b><span>Zoe P\./);
+  assert.doesNotMatch(map.innerHTML + left.innerHTML + right.innerHTML, /Private/);
+  assert.equal((map.innerHTML.match(/data-seat-id=/g) || []).length, 29);
+  assert.deepEqual(state.assignments, {'A-1': 'z', '10-2': 'a'});
+  assert.ok(state.lockedSeats.has('10-2'));
+});
 
 test('Projector shows each desk once, in room order, using only display names', () => {
   const board = {

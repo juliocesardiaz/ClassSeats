@@ -1,14 +1,16 @@
 # ClassSeats
 
+[**Open ClassSeats**](https://juliocdiaz.com/ClassSeats/) · [Classic View](https://juliocdiaz.com/ClassSeats/#classic) · [Projector View](https://juliocdiaz.com/ClassSeats/#projector)
+
 ClassSeats makes a randomized seating chart for your class. Smaller classes sit near the board by default. You can group students in pairs or triples, lock a few desks, and reshuffle the rest.
 
 ![ClassSeats with Front first and Pairs selected. Ten sample students sit in three pairs in the front row and two in the middle. Two locked desks are highlighted in amber.](docs/classseats.png)
 
 ## Open the chart
 
-[Download index.html](https://github.com/juliocesardiaz/ClassSeats/raw/refs/heads/main/index.html) and open it in a browser. The first time you open it, a sample class fills all 29 seats. Select **Randomize** to try a new arrangement.
+Bookmark [juliocdiaz.com/ClassSeats](https://juliocdiaz.com/ClassSeats/) for the latest published version. The first time you open it, a sample class fills all 29 seats. Select **Randomize** to try a new arrangement.
 
-The app runs in a single HTML file. It needs an internet connection to load Tailwind CSS, Lucide icons, and the Inter font. There’s no installation or build step.
+You can also [download index.html](https://github.com/juliocesardiaz/ClassSeats/raw/refs/heads/main/index.html) and open it in a browser. The app uses an internet connection to load Tailwind CSS, Lucide icons, and the Inter font. There’s no installation or build step.
 
 ## Seat a smaller class
 
@@ -52,13 +54,16 @@ Loading a roster replaces the current chart, clears locks, and assigns seats usi
 
 ## Show the chart on a smartboard
 
-Select **Projector View** to fill the screen with a wide seating chart. The front row is at the top. The pod labels and desk positions match the teacher’s chart, and each row has its own color. Names resize to fit their desks.
+Choose either display at the top of the chart. You can switch between them without leaving fullscreen, changing assignments, or revealing the full roster.
+
+- [**Classic View**](https://juliocdiaz.com/ClassSeats/#classic) shows the original classroom floor plan. Students can use the doors, bookshelves, and smartboard to locate their desks. On wide screens, alphabetical lists beside the map pair each abbreviated name with its pod.
+- [**Projector View**](https://juliocdiaz.com/ClassSeats/#projector) fills the screen with large names and color-coded rows. The front row is at the top. The pod labels and desk positions match Classic View.
 
 ![Projector View with all 29 sample students in blue, green, and purple rows. The front of the room is at the top.](docs/projector.png)
 
 Tap two desks to swap students, or double-tap a desk to lock or unlock it. **Randomize** keeps locked students in place. The board shows first names and last initials, hides the roster and filename, and omits full-name tooltips.
 
-If the browser blocks fullscreen, the chart fits the window. Leaving browser fullscreen keeps the chart visible. Select **Exit** to return to the teacher’s view, where full names are visible again.
+If you open a direct link, tap the selected view to request fullscreen. If the browser blocks fullscreen, the chart fits the window. Leaving browser fullscreen keeps the chart visible. Select **Exit** to return to the editor, where full names are visible again.
 
 ## Adapt the floor plan to your classroom
 
@@ -79,6 +84,8 @@ The [ClassSeats layout skill](.agents/skills/adapt-classseats-layout/SKILL.md) w
 To keep the original artwork, replace “redraw my attached classroom plan in SVG” with “use my attached floor plan as the background and overlay the interactive seats.”
 
 ## Saving and privacy
+
+The links open the layout using the data in that browser. They contain no roster or assignments. If you switch from a downloaded file to the website or use a different device, load the roster there once.
 
 When browser storage is available, ClassSeats saves the roster, full names, assignments, locks, fill order, and pod size in the browser. On a shared device, select **Clear** when you finish. Keep roster files and exported charts out of this public repository.
 

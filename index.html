@@ -76,8 +76,34 @@
       100% { opacity: 1; }
     }
 
-    /* The board occupies the viewport. Keep the detailed floor plan for print. */
-    #board-chart, #board-front, #board-count, #board-exit { display: none; }
+    /* Both student views share the same controls and seating assignments. */
+    #board-chart, #board-front, #board-count, #board-exit, .pod-index { display: none; }
+    #view-switch {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      background: #f1f5f9;
+    }
+    #view-switch button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .45em;
+      padding: 0 .8em;
+      min-height: 40px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #334155;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    #view-switch button:hover { background: #e0e7ff; }
+    #view-switch button[aria-pressed="true"] { background: #4338ca; color: white; }
+    #view-switch button:focus-visible { outline: 3px solid #38bdf8; outline-offset: 1px; }
+    #view-switch svg { width: 1.2em; height: 1.2em; }
     @media screen {
       body.projector-mode {
         height: 100vh;
@@ -86,10 +112,13 @@
         overflow: hidden;
         background: #f1f5fa;
       }
-      .projector-mode #main-grid,
-      .projector-mode #teacher-heading,
-      .projector-mode #chart-actions > :not(#btn-projector, #btn-randomize),
-      .projector-mode #btn-projector > :not(#board-exit) { display: none; }
+      .projector-mode:not(.classic-mode) #main-grid,
+      .projector-mode #editor-heading,
+      .projector-mode #sidebar-panel,
+      .projector-mode #seating-options,
+      .projector-mode #map-hint-bar,
+      .projector-mode #paste-modal,
+      .projector-mode #chart-actions > :not(#board-count, #board-exit, #btn-randomize) { display: none; }
       .projector-mode > header {
         background: #101e35;
         color: white;
@@ -110,8 +139,17 @@
         align-items: center;
         gap: .55em;
       }
+      .projector-mode #view-switch { justify-self: start; }
+      .projector-mode #view-switch button {
+        min-height: 44px;
+        font-size: max(14px, min(1.18vw, 2.5vh));
+      }
       .projector-mode #board-count {
-        font-size: clamp(14px, 1.35vw, 3.2vh);
+        flex-direction: column;
+        align-items: end;
+        gap: 0;
+        font-size: clamp(12px, 1.04vw, 2.3vh);
+        line-height: 1.2;
         font-weight: 600;
         white-space: nowrap;
       }
@@ -136,7 +174,7 @@
       .projector-mode #btn-randomize { background: #233858; border: 1px solid #617698; }
       .projector-mode #btn-randomize:hover { background: #354f75; }
       .projector-mode #chart-toolbar svg { width: 1.2em; height: 1.2em; flex: none; }
-      .projector-mode #board-chart {
+      .projector-mode:not(.classic-mode) #board-chart {
         display: block;
         flex: 1 1 0;
         width: 100%;
@@ -147,17 +185,91 @@
       .board-seat { cursor: pointer; outline: none; }
       .board-seat:focus-visible .board-desk { stroke: #1e40af; stroke-width: 5; }
       .board-seat text { pointer-events: none; }
+      .classic-mode #main-grid {
+        display: block;
+        flex: 1 1 0;
+        min-height: 0;
+        max-width: none;
+        padding: 0;
+      }
+      .classic-mode #map-card, .classic-mode #map-wrapper {
+        height: 100%;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        background: white;
+      }
+      .classic-mode #classroom-svg {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        max-width: none;
+        touch-action: manipulation;
+      }
     }
-    @media screen and (max-width: 850px) {
-      .projector-mode #chart-actions button > span:not(#board-exit),
+    /* Give each side of a landscape board an alphabetical name-to-pod index. */
+    @media screen and (min-aspect-ratio: 5/4) and (min-width: 800px) {
+      .classic-mode #map-wrapper {
+        display: grid;
+        grid-template-columns: 1fr min(54vw, 70vh) 1fr;
+        grid-template-rows: minmax(0,1fr);
+      }
+      .classic-mode .pod-index {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        padding: 0 1.6vw;
+        font-size: min(1.95vw, 3.05vh);
+        font-weight: 700;
+        color: #101e35;
+      }
+      .pod-index li {
+        display: flex;
+        align-items: center;
+        gap: .6em;
+        height: 5.6vh;
+        border-bottom: 1px solid #dce3ee;
+      }
+      .pod-index li:last-child { border-bottom: 0; }
+      .pod-index b {
+        display: grid;
+        place-items: center;
+        width: 1.58em;
+        height: 1.58em;
+        flex: none;
+        border-radius: 50%;
+        color: white;
+        background: #101e35;
+        font-size: .9em;
+      }
+      .pod-index span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    }
+    @media screen and (max-width: 1170px) {
+      #btn-print span, #btn-export span { display: none; }
+      .projector-mode #view-switch svg { display: none; }
+    }
+    @media screen and (max-width: 980px) {
+      .projector-mode #btn-randomize span,
       .projector-mode #board-exit span { display: none; }
       .projector-mode #chart-actions button { padding: 0; justify-content: center; }
-      .projector-mode #board-count { font-size: 13px; }
+      .projector-mode #board-front { font-size: 1.7vw; }
     }
-    @media screen and (max-width: 590px) {
-      .projector-mode #board-count { flex-direction: column; align-items: start; gap: 0; font-size: 11px; }
-      .projector-mode #board-front { font-size: 3vw; letter-spacing: .02em; }
-      .projector-mode #board-front svg { display: none; }
+    @media screen and (max-width: 850px) {
+      .projector-mode #chart-toolbar { grid-template-columns: auto 1fr; }
+      .projector-mode #board-front { display: none; }
+    }
+    @media screen and (max-width: 520px) {
+      body:not(.projector-mode) #view-switch { width: 100%; }
+      #view-switch button { flex: 1; }
+      .projector-mode #view-switch button { font-size: 12px; padding: 0 .55em; }
+      .projector-mode #board-count { font-size: 11px; }
+    }
+    @media screen and (max-width: 405px) {
+      .projector-mode #chart-toolbar { grid-template-columns: 1fr; }
+      .projector-mode #view-switch { width: 100%; }
+      .projector-mode #chart-actions { width: 100%; }
+      .projector-mode #board-count { margin-right: auto; align-items: start; }
     }
 
     /* Print styles */
@@ -191,7 +303,7 @@
   <!-- Top Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
     <div id="chart-toolbar" class="max-w-[1440px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <div id="teacher-heading" class="flex items-center gap-3 min-w-0">
+      <div id="editor-heading" class="flex items-center gap-3 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
           <i data-lucide="layout-grid" class="w-5 h-5"></i>
         </div>
@@ -210,9 +322,17 @@
         </div>
       </div>
 
-      <div id="board-count" aria-live="polite"></div>
+      <div id="view-switch" role="group" aria-label="Student display">
+        <button id="btn-classic" type="button" aria-pressed="false" aria-controls="map-card">
+          <i data-lucide="map" aria-hidden="true"></i>Classic View
+        </button>
+        <button id="btn-projector" type="button" aria-pressed="false" aria-controls="board-chart">
+          <i data-lucide="monitor" aria-hidden="true"></i>Projector View
+        </button>
+      </div>
       <div id="board-front"><i data-lucide="presentation"></i>FRONT OF ROOM</div>
       <div id="chart-actions" class="flex items-center gap-2 flex-wrap">
+        <div id="board-count" aria-live="polite"></div>
         <label for="csv-input" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer transition">
           <i data-lucide="upload" class="w-4 h-4"></i>
           <span>Upload CSV</span>
@@ -224,10 +344,8 @@
           <span>Randomize</span>
         </button>
 
-        <button id="btn-projector" type="button" aria-label="Projector View" aria-pressed="false" title="Projector View" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
-          <i data-lucide="monitor" class="w-4 h-4"></i>
-          <span class="hidden sm:inline" id="projector-btn-label">Projector View</span>
-          <span id="board-exit"><i data-lucide="minimize"></i><span>Exit</span></span>
+        <button id="board-exit" type="button" aria-label="Exit to seating editor" title="Exit to editor (shows full names)" class="text-slate-800 bg-white hover:bg-slate-100">
+          <i data-lucide="minimize"></i><span>Exit</span>
         </button>
 
         <button id="btn-export" type="button" title="Download current seat assignments as CSV" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
@@ -302,6 +420,7 @@
       </div>
 
       <div id="map-wrapper" class="w-full flex justify-center items-center overflow-hidden">
+        <ul class="pod-index" id="index-left" aria-label="Find your pod, first half"></ul>
         <!-- Architectural Portrait Classroom Floor Plan SVG matching reference floor plan -->
         <svg id="classroom-svg" viewBox="0 0 840 1120" class="w-full max-w-[740px] max-h-[84vh] h-auto select-none" role="img" aria-label="Top-down classroom floor plan and seating chart with 9 pods and 29 seats">
           <defs>
@@ -481,6 +600,7 @@
           <!-- Dynamic Pods & Seats Layer -->
           <g id="pods-layer"></g>
         </svg>
+        <ul class="pod-index" id="index-right" aria-label="Find your pod, second half"></ul>
       </div>
     </section>
 
@@ -673,6 +793,7 @@
     const STORAGE_KEY = 'classroom_seating_chart_v1';
 
     const state = {
+      view: 'edit',
       roster: [],
       assignments: {},
       lockedSeats: new Set(),
@@ -1036,7 +1157,8 @@
           if (isSpare) classes.push('spare');
           if (animate && !isLocked && student) classes.push('shuffling');
 
-          const deskLabel = student ? student.fullName : isSpare ? 'Spare desk' : 'Empty seat';
+          const deskLabel = student ? (state.view === 'edit' ? student.fullName : student.displayName)
+            : isSpare ? 'Spare desk' : 'Empty seat';
           const tooltipText = `${deskLabel} — Pod ${pod.label} (Seat ${seat.slot})${isLocked ? ' [Locked]' : ''}`;
 
           parts.push(`<g class="${classes.join(' ')}" data-seat-id="${seat.id}">`);
@@ -1103,6 +1225,25 @@
       });
 
       layer.innerHTML = parts.join('');
+    }
+
+    function showSeatCount(seated) {
+      const overflow = state.roster.length - seated;
+      document.getElementById('board-count').innerHTML =
+        `<span>${seated} seated</span>${overflow ? `<strong>${overflow} unassigned</strong>` : ''}`;
+    }
+
+    function renderClassicIndex() {
+      const entries = SEATS.flatMap(seat => {
+        const student = getStudentById(state.assignments[seat.id]);
+        return student ? [{ name: student.displayName, pod: seat.podLabel }] : [];
+      }).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+      const middle = Math.ceil(entries.length / 2);
+      const items = entries.map(({ name, pod }) =>
+        `<li><b>${escapeHtml(pod)}</b><span>${escapeHtml(name)}</span></li>`);
+      document.getElementById('index-left').innerHTML = items.slice(0, middle).join('');
+      document.getElementById('index-right').innerHTML = items.slice(middle).join('');
+      showSeatCount(entries.length);
     }
 
     // Projector View uses the same seat IDs and assignments as the printed plan.
@@ -1191,9 +1332,7 @@
             </g></g>`);
         });
       });
-      const overflow = state.roster.length - seated;
-      document.getElementById('board-count').innerHTML =
-        `<span>${seated} seated</span>${overflow ? `<strong>${overflow} unassigned</strong>` : ''}`;
+      showSeatCount(seated);
       const focusedId = board.contains(document.activeElement) && document.activeElement.dataset.seatId;
       board.innerHTML = parts.join('');
       // Fit wide names individually. Measure in the active font, including fallback fonts.
@@ -1299,7 +1438,8 @@
       document.getElementById('options-error').textContent = '';
       renderFloorPlan(animate);
       renderSidebar();
-      if (document.body.classList.contains('projector-mode')) renderBoard();
+      if (state.view === 'classic') renderClassicIndex();
+      if (state.view === 'projector') renderBoard();
     }
 
     // =========================================================================
@@ -1360,6 +1500,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       const podsLayer = document.getElementById('pods-layer');
       const board = document.getElementById('board-chart');
+      const classic = document.getElementById('btn-classic');
       const projector = document.getElementById('btn-projector');
       let clickTimer = null;
 
@@ -1431,36 +1572,51 @@
         randomizeSeats(true);
       });
 
-      // Keep the chart on screen if the browser leaves fullscreen. Only Exit
-      // restores the teacher's roster, which can contain full names.
+      // Stay in a student display when the browser leaves fullscreen. Only Exit
+      // returns to the editor, which shows full names. No view change reshuffles.
       let openedFullscreen = false;
-      projector.addEventListener('click', () => {
+      function setView(view, requestScreen = false) {
+        const presenting = view !== 'edit';
         clearTimeout(clickTimer);
+        lastBoardTap = -Infinity;
         state.selectedSeatId = null;
-        const active = document.body.classList.toggle('projector-mode');
-        projector.setAttribute('aria-pressed', String(active));
-        projector.title = active ? 'Exit Projector View' : 'Projector View';
-        projector.setAttribute('aria-label', projector.title);
-        if (active) {
-          renderBoard();
-          if (!document.fullscreenElement && document.fullscreenEnabled) {
-            document.documentElement.requestFullscreen().then(() => {
-              openedFullscreen = true;
-            }).catch(() => { /* The window-sized chart is already visible. */ });
-          }
-        } else {
-          board.replaceChildren();
-          if (openedFullscreen && document.fullscreenElement === document.documentElement) {
-            document.exitFullscreen().catch(() => {});
-          }
-          renderAll();
+        state.view = view;
+        document.body.classList.toggle('projector-mode', presenting);
+        document.body.classList.toggle('classic-mode', view === 'classic');
+        classic.setAttribute('aria-pressed', String(view === 'classic'));
+        projector.setAttribute('aria-pressed', String(view === 'projector'));
+        if (view !== 'projector') board.replaceChildren();
+        if (view !== 'classic') {
+          document.getElementById('index-left').replaceChildren();
+          document.getElementById('index-right').replaceChildren();
         }
-      });
+        renderAll();
+
+        if (location.protocol === 'https:' || location.protocol === 'http:') {
+          const next = location.pathname + location.search + (presenting ? '#' + view : '');
+          history.replaceState(null, '', next);
+        }
+        if (requestScreen && presenting && !document.fullscreenElement && document.fullscreenEnabled) {
+          document.documentElement.requestFullscreen().then(() => {
+            openedFullscreen = true;
+          }).catch(() => { /* The window-sized chart is already visible. */ });
+        } else if (!presenting && openedFullscreen && document.fullscreenElement === document.documentElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+      classic.addEventListener('click', () => setView('classic', true));
+      projector.addEventListener('click', () => setView('projector', true));
+      document.getElementById('board-exit').addEventListener('click', () => setView('edit'));
+      function openDisplayLink() {
+        const view = location.hash.slice(1);
+        if (view === 'classic' || view === 'projector') setView(view);
+      }
+      window.addEventListener('hashchange', openDisplayLink);
       document.addEventListener('fullscreenchange', () => {
         if (!document.fullscreenElement) openedFullscreen = false;
       });
       const refreshBoard = () => {
-        if (document.body.classList.contains('projector-mode')) renderBoard();
+        if (state.view === 'projector') renderBoard();
       };
       if (window.ResizeObserver) new ResizeObserver(refreshBoard).observe(board);
       else window.addEventListener('resize', refreshBoard);
@@ -1560,6 +1716,7 @@
       options.querySelectorAll('input[type="radio"]').forEach(input => {
         input.checked = state[input.name] === input.value;
       });
+      openDisplayLink();
 
       if (window.lucide) {
         window.lucide.createIcons();
